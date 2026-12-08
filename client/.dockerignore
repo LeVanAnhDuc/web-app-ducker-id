@@ -1,0 +1,11 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+.gitignore
+docs
+README.md
+.pnpm-store

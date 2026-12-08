@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+logs
+*.log
+.env
+.env.*
+Dockerfile
+.dockerignore
+.gitignore
+README.md
+*.drawio
+postman-collection.json
+eslint.config.mts
+.prettierrc
+.prettierignore
+.pnpm-store
