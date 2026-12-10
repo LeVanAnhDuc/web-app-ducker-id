@@ -1,0 +1,77 @@
+services:
+  mongo:
+    image: mongo:7.0
+    networks:
+      - back
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: redis:7.4-alpine
+    networks:
+      - back
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build: ./server
+    networks:
+      - back
+      - front
+    environment:
+      NODE_ENV: development
+      APP_PORT: 5000
+      DB_URL: mongodb://mongo:27017/?replicaSet=rs0
+      DB_NAME: ducker-id
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: change-me
+      JWT_REFRESH_SECRET: change-me
+      JWT_ID_SECRET: change-me
+      CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5000/health/all"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  client:
+    build: ./client
+    networks:
+      - front
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mongodata:
+  redisdata:
+
+networks:
+  front:
+  back:
