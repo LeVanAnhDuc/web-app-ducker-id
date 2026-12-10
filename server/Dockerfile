@@ -13,5 +13,6 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --prod
 COPY --from=build /app/dist ./dist
+RUN mkdir logs && chown node:node logs
 USER node
 CMD ["node", "dist/src/server.js"]
