@@ -38,3 +38,6 @@ coverage
 
 # Worktrees (superpowers isolation)
 .worktrees/
+
+# Bí mật cho compose (bản mẫu .env.docker.example thì commit)
+.env.docker
