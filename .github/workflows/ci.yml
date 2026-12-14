@@ -1,0 +1,44 @@
+# CI cho web-app-store: test -> build -> quét Trivy -> push ghcr.io (chỉ khi push lên main).
+# Chạy thử trên máy:  act push -j test-server -P ubuntu-latest=catthehacker/ubuntu:act-22.04 --container-daemon-socket /var/run/docker.sock
+name: CI
+
+on:
+  push:
+    branches: [main]           # nhánh nào thì chạy (và được push image)?
+  pull_request:              # sự kiện nào để kiểm tra code TRƯỚC khi merge?
+
+jobs:
+  test-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image tới stage có thư viện dev
+        run: docker build --target build -t was-server-test ./server
+      - name: Chạy unit test (mã thoát khác 0 thì job đỏ)
+        run: docker run --rm was-server-test pnpm test
+
+  build-scan-push:
+    needs: test-server       # chỉ chạy khi job test xanh
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write        # quyền ghi để push image lên ghcr.io
+    strategy:
+      matrix:
+        app: [server, client]  # job này chạy 2 lần song song, mỗi app một lần
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tên image (ghcr.io bắt buộc chữ thường)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.app }}" >> "$GITHUB_ENV"
+      - name: Build
+        run: docker build -t "$IMAGE:${{ github.sha }}" ./${{ matrix.app }}
+      - name: Cổng Trivy (chặn lỗi CRITICAL đã có bản sửa)
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy:0.69.3 image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1
+          "$IMAGE:${{ github.sha }}"
+      - name: Push lên ghcr.io
+        if: github.event_name == 'push' && !env.ACT    # PR chỉ kiểm tra, không push; chạy bằng act thì bỏ qua
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ github.sha }}"
