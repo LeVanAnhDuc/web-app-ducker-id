@@ -1,0 +1,19 @@
+# Chế độ dev cho server: sửa code trong server/src là server tự chạy lại (hot reload).
+#   Chạy:  docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+#          docker compose -f compose.yaml -f compose.dev.yaml watch
+# File này GỘP lên compose.yaml: chỉ ghi những gì khác bản chạy thật.
+
+services:
+  server:
+    build:
+      context: ./server
+      target: build # stage nào có đủ thư viện dev (nodemon, ts-node)?
+    command: ["pnpm", "run", "dev"] # chạy nodemon (đọc cấu hình server/nodemon.json)
+    read_only: false # compose watch phải chép file vào container
+    cpus: 4.0 # ts-node biên dịch lúc chạy, 1 CPU thì khởi động ~2 phút
+    mem_limit: 1g
+    develop:
+      watch:
+        - action: sync
+          path: ./server/src # chỉ code TypeScript; đổi package.json thì build lại
+          target: /app/src # đường dẫn tuyệt đối trong container, nơi nodemon theo dõi
