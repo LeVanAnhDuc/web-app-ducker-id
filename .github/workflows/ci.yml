@@ -1,7 +1,8 @@
 # CI cho Ducker ID, chia theo stage (GitHub Actions không có "stage": ghép bằng `needs`).
 #   Stage 0 — changes: package nào có file đổi? Chỉ job của package đó chạy, còn lại "skipped".
 #   Stage 1 — verify:  tối đa 3 job song song, không cần app chạy (lint, type-check, format, unit test).
-#   Stage 2 — build:   build image, quét Trivy, push ghcr.io (chỉ khi push lên main).
+#   Stage 2 — build:   build image, quét Trivy, push ghcr.io (chỉ khi push lên main)
+#                      với tag `latest` + CalVer `YYYY.MM.DD-<sha7>`.
 #                      PR: chỉ app có thay đổi. Push main: cả 2 app, để mỗi SHA đủ cặp image.
 # Job id dạng <stage>-<đích> (id không được chứa ":"); tên hiển thị dạng "<stage>: <đích>".
 name: CI
@@ -10,6 +11,12 @@ on:
   push:
     branches: [main] # nhánh nào thì chạy (và được push image)?
   pull_request: # kiểm tra code TRƯỚC khi merge
+
+# Main: các lần chạy xếp hàng theo thứ tự, để bản cũ không xong sau và ghi đè `latest`.
+# PR: commit mới huỷ lần chạy cũ của cùng PR.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -169,17 +176,37 @@ jobs:
         app: ${{ fromJSON(needs.changes.outputs.apps) }} # mỗi app một job song song
     steps:
       - uses: actions/checkout@v4
-      - name: Tên image (ghcr.io bắt buộc chữ thường)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.app }}" >> "$GITHUB_ENV"
+      # Tag: `latest` (luôn là bản mới nhất của main) + CalVer `YYYY.MM.DD-<sha7>` cố định
+      # để rollback. Ngày theo UTC lúc build; sha7 nối tag về đúng commit.
+      - name: Tên image và tag (ghcr.io bắt buộc chữ thường)
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          {
+            echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-$APP"
+            echo "VERSION=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+            echo "CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_ENV"
       - name: Build
-        run: docker build -t "$IMAGE:${{ github.sha }}" ./${{ matrix.app }}
+        env:
+          APP: ${{ matrix.app }}
+        run: >
+          docker build
+          -t "$IMAGE:$VERSION" -t "$IMAGE:latest"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --label "org.opencontainers.image.version=$VERSION"
+          --label "org.opencontainers.image.created=$CREATED"
+          --label "org.opencontainers.image.title=ducker-id-$APP"
+          "./$APP"
       - name: Cổng Trivy (chặn lỗi CRITICAL đã có bản sửa)
         run: >
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
           aquasec/trivy:0.69.3 image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1
-          "$IMAGE:${{ github.sha }}"
-      - name: Push lên ghcr.io
+          "$IMAGE:$VERSION"
+      - name: Push lên ghcr.io (CalVer trước, latest sau)
         if: github.event_name == 'push' && !env.ACT # PR chỉ kiểm tra, không push; chạy bằng act thì bỏ qua
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"

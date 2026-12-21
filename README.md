@@ -225,7 +225,7 @@ pnpm test                  # or test:smoke, test:e2e, test:api, test:unit — se
 │   ├── specs/<feature>/        # Per-feature design, plan and security notes
 │   ├── adr/                    # Architecture decision records
 │   └── ui-designs/
-├── .github/workflows/ci.yml    # Changed packages only: verify → build → Trivy → push to ghcr.io (on main)
+├── .github/workflows/ci.yml    # Changed packages only: verify → build → Trivy → push to ghcr.io as `latest` + CalVer (on main)
 ├── .husky/pre-commit           # Runs lint-staged in client/, server/ and automation-test/
 ├── compose.yaml                # Whole stack in Docker: mongo (replica set), redis, server, client
 ├── compose.dev.yaml            # Override: server hot reload, used for seeding in Docker
