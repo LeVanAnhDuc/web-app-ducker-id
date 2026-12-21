@@ -1,11 +1,14 @@
 // libs
+import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
 // types
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import type { Locale } from "@/types/I18n";
 // components
 import Logo from "@/components/Logo";
+// others
+import { routing } from "@/i18n/routing";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false }
@@ -16,9 +19,10 @@ export default async function ForcePasswordLayout({
   params
 }: Readonly<{
   children: ReactNode;
-  params: Promise<{ locale: Locale }>;
+  params: Promise<{ locale: string }>;
 }>) {
   const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
   const t = await getTranslations({ locale, namespace: "common" });
 
   return (
