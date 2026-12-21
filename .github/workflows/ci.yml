@@ -292,7 +292,8 @@ jobs:
     name: "test: e2e-smoke"
     needs: [changes, build]
     if: always() && needs.build.result == 'success'
-    runs-on: ubuntu-latest
+    # ubuntu-latest đã là 26.04, Playwright 1.60 chưa có Chromium cho nó. Ghim tới khi nâng Playwright.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     env:
@@ -361,7 +362,8 @@ jobs:
     name: "test: dast"
     needs: [changes, build]
     if: always() && needs.build.result == 'success'
-    runs-on: ubuntu-latest
+    # ubuntu-latest đã là 26.04, Playwright 1.60 chưa có Chromium cho nó. Ghim tới khi nâng Playwright.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     env:
@@ -385,7 +387,11 @@ jobs:
             echo "JWT_REFRESH_SECRET=$(openssl rand -base64 48)"
             echo "JWT_ID_SECRET=$(openssl rand -base64 48)"
           } > server/.env.docker
-          docker compose -f compose.yaml -f compose.ci.yaml up -d --no-build --wait --wait-timeout 180
+      # Step riêng: SERVER_IMAGE/CLIENT_IMAGE ghi vào $GITHUB_ENV chỉ có hiệu lực từ step sau.
+      - name: Khởi động mongo, redis, server, client
+        run: >
+          docker compose -f compose.yaml -f compose.ci.yaml
+          up -d --no-build --wait --wait-timeout 180
       # Baseline = spider + quét THỤ ĐỘNG (header, cookie, lộ thông tin), không gửi request tấn công.
       # -I: cảnh báo không làm job đỏ — giai đoạn này chỉ báo, xem kết quả rồi mới chọn rule FAIL.
       - name: ZAP baseline (client)
