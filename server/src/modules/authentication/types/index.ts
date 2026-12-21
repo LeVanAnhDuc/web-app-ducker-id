@@ -1,12 +1,12 @@
 // types
 import type { AUTHENTICATION_ROLES } from "@/modules/authentication/constants";
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 
 export type AuthenticationRole =
   (typeof AUTHENTICATION_ROLES)[keyof typeof AUTHENTICATION_ROLES];
 
 export interface AuthenticationDocument {
-  _id: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
   password: string;
   verifiedEmail: boolean;
   roles: AuthenticationRole;
@@ -23,7 +23,7 @@ export interface CreateAuthenticationData {
 }
 
 export interface AuthenticationRecord {
-  _id: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
   roles: string;
 }
 

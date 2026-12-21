@@ -1,10 +1,10 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 
 export interface OAuthConsentDocument {
-  _id: Schema.Types.ObjectId;
-  userId: Schema.Types.ObjectId;
-  webAppId: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  webAppId: Types.ObjectId;
   scopes: string[];
   scopeSetHash: string;
   consentedAt: Date;

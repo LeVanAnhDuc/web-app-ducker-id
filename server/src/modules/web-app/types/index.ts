@@ -1,5 +1,5 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 import type { AuthenticationRole } from "@/modules/authentication/types";
 import type { WebAppCategoryDocument } from "@/modules/category/types";
 import type {
@@ -15,8 +15,8 @@ export type TokenEndpointAuthMethod =
   (typeof TOKEN_ENDPOINT_AUTH_METHODS)[keyof typeof TOKEN_ENDPOINT_AUTH_METHODS];
 
 export interface WebAppDocument {
-  _id: Schema.Types.ObjectId;
-  categoryIds: Schema.Types.ObjectId[];
+  _id: Types.ObjectId;
+  categoryIds: Types.ObjectId[];
   name: string;
   displayName: string;
   description: string | null;

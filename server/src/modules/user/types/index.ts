@@ -1,5 +1,5 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 import type { AuthenticationDocument } from "@/modules/authentication/types";
 import type {
   GENDERS,
@@ -11,8 +11,8 @@ import type { AUTHENTICATION_ROLES } from "@/modules/authentication/constants";
 export type Gender = (typeof GENDERS)[keyof typeof GENDERS];
 
 export interface UserDocument {
-  _id: Schema.Types.ObjectId;
-  authId: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
+  authId: Types.ObjectId;
   email: string;
   fullName: string;
   phone?: string;
@@ -25,7 +25,7 @@ export interface UserDocument {
 }
 
 export interface CreateUserData {
-  authId: Schema.Types.ObjectId;
+  authId: Types.ObjectId;
   email: string;
   fullName: string;
   gender: Gender;
@@ -33,7 +33,7 @@ export interface CreateUserData {
 }
 
 export interface UserRecord {
-  _id: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
   email: string;
   fullName: string;
 }
@@ -48,7 +48,7 @@ export interface UpdateProfileData {
 }
 
 export interface PublicUserRecord {
-  _id: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
   fullName: string;
   avatar?: string;
   gender?: Gender;
@@ -60,8 +60,8 @@ export interface UserWithAuth {
 }
 
 export interface UserAddressDocument {
-  _id: Schema.Types.ObjectId;
-  userId: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
   street: string;
   city: string;
   province: string;
@@ -91,7 +91,7 @@ export interface AdminUsersFilter {
 }
 
 export interface AdminUserAggregateRow {
-  _id: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
   fullName: string;
   email: string;
   avatar?: string | null;

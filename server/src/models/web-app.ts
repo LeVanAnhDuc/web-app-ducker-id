@@ -1,5 +1,5 @@
 // libs
-import { Schema, model, type Model } from "mongoose";
+import { Schema, model, type Model, type Types } from "mongoose";
 // types
 import type { WebAppDocument } from "@/modules/web-app/types";
 // modules
@@ -22,7 +22,7 @@ const WebAppSchema = new Schema<WebAppDocument>(
       type: [{ type: Schema.Types.ObjectId, ref: WEB_APP_CATEGORY }],
       default: [],
       validate: {
-        validator: (ids: Schema.Types.ObjectId[]) =>
+        validator: (ids: Types.ObjectId[]) =>
           ids.length >= 1 &&
           ids.length <= WEB_APP_CONFIG.MAX_CATEGORIES &&
           new Set(ids.map(String)).size === ids.length,

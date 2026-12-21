@@ -1,6 +1,6 @@
 // types
 import type { PaginatedResult } from "@/common/pagination";
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 import type { LoginEventApp, LoginFailReason, LoginMethod } from "../types";
 import type {
   LoginHistoryAdminQueryDto,
@@ -41,7 +41,7 @@ export class LoginHistoryService {
   ) {}
 
   recordSuccessfulLogin(params: {
-    userId: Schema.Types.ObjectId | string;
+    userId: Types.ObjectId | string;
     usernameAttempted: string;
     loginMethod: LoginMethod;
   }): void {
@@ -60,7 +60,7 @@ export class LoginHistoryService {
     loginMethod,
     failReason
   }: {
-    userId?: Schema.Types.ObjectId | string | null;
+    userId?: Types.ObjectId | string | null;
     usernameAttempted: string;
     loginMethod: LoginMethod;
     failReason: LoginFailReason;
@@ -85,7 +85,7 @@ export class LoginHistoryService {
     usernameAttempted,
     app
   }: {
-    userId: Schema.Types.ObjectId | string;
+    userId: Types.ObjectId | string;
     usernameAttempted: string;
     app: LoginEventApp;
   }): void {
@@ -104,7 +104,7 @@ export class LoginHistoryService {
     usernameAttempted,
     app
   }: {
-    userId: Schema.Types.ObjectId | string;
+    userId: Types.ObjectId | string;
     usernameAttempted: string;
     app: LoginEventApp;
   }): void {

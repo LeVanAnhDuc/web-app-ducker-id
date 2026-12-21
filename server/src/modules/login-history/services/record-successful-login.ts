@@ -1,5 +1,5 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 import type { ClientInfo } from "@/utils/request-context";
 import type { LoginMethod } from "../types";
 import type { NotificationDispatcher } from "@/services/notification/notification.dispatcher";
@@ -26,7 +26,7 @@ import {
 } from "../helpers";
 
 interface SuccessfulLoginParams {
-  userId: Schema.Types.ObjectId | string;
+  userId: Types.ObjectId | string;
   usernameAttempted: string;
   loginMethod: LoginMethod;
 }
