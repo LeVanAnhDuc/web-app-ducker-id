@@ -152,6 +152,11 @@ const CustomTable = <T,>({
                 {colIdx === 0 && getRowHref && (
                   <Link
                     href={getRowHref(row)}
+                    // Next 15.5 can leave a click stuck when it lands while this
+                    // row's prefetch is in flight: the URL never changes and
+                    // nothing is logged. A detail page fetches its data
+                    // client-side anyway, so prefetching saved little.
+                    prefetch={false}
                     aria-label={rowLabel?.(row)}
                     className="absolute inset-0 z-[1]"
                   />
