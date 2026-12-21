@@ -42,6 +42,18 @@ _(không có)_
 - **Thực tế:** **Chỉ ở dev.** Trang reset verify magic link trong mount effect không có guard chạy-một-lần; React StrictMode (chỉ `next dev`) gọi verify hai lần → "link expired" hoặc ra token thứ hai
 - **Đã sửa:** 2026-10-15, nhánh fix/open-bugs — `useForgotPasswordReset` chỉ verify magic link một lần (ref guard sống qua lần remount của StrictMode)
 
+### BUG-PASSWORD-06
+
+- **TC:** TC-PASSWORD-063 · **Requirement:** REQ-PASSWORD-02
+- **Mức:** Trung bình · **Phát hiện:** 2026-12-21
+- **Bước tái hiện:** chạy client bằng `next dev`, gửi magic link quên mật khẩu, mở link trong email
+- **Mong đợi:** form đặt mật khẩu mới mở khoá sau khi link được kiểm tra
+- **Thực tế:** **Chỉ ở dev.** Server trả 200 nhưng trang treo mãi ở "Verifying...". Ref guard của BUG-PASSWORD-03 chặn
+  lần gọi `mutate()` thứ hai dưới StrictMode; lần gỡ giả đã tách observer của `useMutation` khỏi mutation đang chạy và
+  chỉ `mutate()` gắn lại được, nên `isPending` không bao giờ về `false`. Gốc: verify tiêu link nên không được gọi lặp.
+- **Đã sửa:** 2026-12-21, nhánh fix/forgot-password-magic-link-idempotent — verify chỉ kiểm tra link, reset nhận
+  `magicLinkToken` và tiêu link; client kiểm link bằng `useQuery` (state theo key, không effect, không ref guard).
+
 ### BUG-PASSWORD-05
 
 - **TC:** TC-PASSWORD-062 · **Requirement:** REQ-PASSWORD-01

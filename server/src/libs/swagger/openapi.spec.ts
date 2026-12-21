@@ -193,11 +193,14 @@ const ACCEPTED_DIFFS: Record<string, string[]> = {
   "forgot-password": [
     // [422] Nothing in the code can answer 422 (no exception class carries it); a body failing validation is 400.
     // [400] `@ValidBody(...)`: a body failing validation is answered with 400; the hand-written docs listed 422 instead.
+    // [magic] Reset takes the magic link's own token, since verify no longer spends the link for a reset token (docs/specs/forgot-password-magic-link-idempotent/design.md); `HasExactlyOne` requires one of the two tokens, so neither is required on its own.
     "POST /auth/forgot-password/otp/send: response status 422 only in hand-written", // [422]
     "POST /auth/forgot-password/otp/verify: response status 422 only in hand-written", // [422]
     "POST /auth/forgot-password/magic-link/send: response status 422 only in hand-written", // [422]
     "POST /auth/forgot-password/magic-link/verify: response status 422 only in hand-written", // [422]
     "POST /auth/forgot-password/magic-link/verify: response status 400 only in generated", // [400]
+    "POST /auth/forgot-password/reset: request property magicLinkToken only in generated", // [magic]
+    "POST /auth/forgot-password/reset: required request properties [email,newPassword,resetToken] in hand-written, [email,newPassword] in generated", // [magic]
     "POST /auth/forgot-password/reset: response status 422 only in hand-written", // [422]
     "POST /auth/forgot-password/reset: response status 400 only in generated" // [400]
   ],

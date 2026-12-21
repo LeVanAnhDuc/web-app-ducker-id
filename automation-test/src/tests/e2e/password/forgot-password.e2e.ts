@@ -7,15 +7,11 @@ import { ForgotPasswordResetPage } from "@/pages/auth/forgot-password-reset.page
 import { createAccount } from "@/utils/accounts";
 import { readQueuedEmail } from "@/utils/email";
 import { plantCode } from "@/utils/redis";
-import {
-  answerRepeatVerifyWithFirst,
-  countMagicLinkVerifies,
-  countResets
-} from "./helpers";
+import { countResets, failFirstMagicLinkVerify } from "./helpers";
 
 // Forgot password in the browser — options → OTP or magic link → new
 // password → login. Test cases: test-cases/password.md (TC-PASSWORD-050 …
-// TC-PASSWORD-063, TC-PASSWORD-087 … TC-PASSWORD-089). Runs as `guest`;
+// TC-PASSWORD-063, TC-PASSWORD-087 … TC-PASSWORD-089, TC-PASSWORD-093). Runs as `guest`;
 // accounts are throwaways, codes are planted after the real send call.
 
 test.use({ role: "guest" });
@@ -289,10 +285,6 @@ test.describe("by magic link", () => {
         KNOWN_MAGIC_TOKEN
       );
 
-      // The page verifies the link from a mount effect, which the dev build's
-      // StrictMode runs twice (see TC-PASSWORD-063). Answer any repeat with the
-      // first response, as a single production mount would see it.
-      await answerRepeatVerifyWithFirst(page);
       await form.goto(account.email, KNOWN_MAGIC_TOKEN, "magic-link");
       await expect(form.newPasswordInput()).toBeEnabled();
       await form.fillNewPassword(NEW_PASSWORD);
@@ -308,29 +300,59 @@ test.describe("by magic link", () => {
   );
 
   test(
-    "Opening a magic link verifies it once",
+    "Reopening a magic link still opens the form",
     { tag: ["@TC-PASSWORD-063"] },
     async ({
       page,
       forgotPasswordPage: options,
       forgotPasswordResetPage: form
     }) => {
-      const account = await createAccount({ tag: "fpui-once" });
+      // Verify is read-only, so the page may check the link on every load —
+      // StrictMode's double mount in `next dev` (BUG-PASSWORD-06), a reload,
+      // or the same link opened again.
+      const account = await createAccount({ tag: "fpui-reopen" });
       await options.goto(account.email);
-      // useForgotPasswordReset verifies the link in a mount effect guarded to
-      // run once, so React StrictMode's double effect (`next dev` only) must
-      // not verify it a second time.
       expect((await options.chooseMagicLink()).status()).toBe(200);
       await plantCode(
         "forgotPasswordMagicLink",
         account.email,
         KNOWN_MAGIC_TOKEN
       );
-      const verifies = countMagicLinkVerifies(page);
+
       await form.goto(account.email, KNOWN_MAGIC_TOKEN, "magic-link");
-      await expect(form.heading()).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      expect(verifies.count).toBe(1);
+      await expect(form.newPasswordInput()).toBeEnabled();
+      await page.reload();
+      await expect(form.newPasswordInput()).toBeEnabled();
+      await expect(form.message(reset.message.error.tokenExpired)).toHaveCount(
+        0
+      );
+    }
+  );
+
+  test(
+    "A link that could not be checked offers Try again",
+    { tag: ["@TC-PASSWORD-093"] },
+    async ({
+      page,
+      forgotPasswordPage: options,
+      forgotPasswordResetPage: form
+    }) => {
+      const account = await createAccount({ tag: "fpui-retry" });
+      await options.goto(account.email);
+      expect((await options.chooseMagicLink()).status()).toBe(200);
+      await plantCode(
+        "forgotPasswordMagicLink",
+        account.email,
+        KNOWN_MAGIC_TOKEN
+      );
+      await failFirstMagicLinkVerify(page);
+
+      await form.goto(account.email, KNOWN_MAGIC_TOKEN, "magic-link");
+      await expect(
+        form.message(reset.message.error.verifyFailed)
+      ).toBeVisible();
+      await form.tryAgainButton().click();
+      await expect(form.newPasswordInput()).toBeEnabled();
     }
   );
 
@@ -359,13 +381,15 @@ test.describe("by magic link", () => {
   test(
     "An invalid or used link shows the expired message",
     { tag: ["@TC-PASSWORD-057"] },
-    async ({ forgotPasswordResetPage: form }) => {
+    async ({ page, forgotPasswordResetPage: form }) => {
       const account = await createAccount({ tag: "fpui-badlink" });
       await form.goto(account.email, "cd".repeat(64), "magic-link");
       await expect(
         form.message(reset.message.error.tokenExpired)
       ).toBeVisible();
       await expect(form.resetButton()).toHaveCount(0);
+      await form.requestNewLinkLink().click();
+      await expect(page).toHaveURL(/\/forgot-password\?email=/);
     }
   );
 

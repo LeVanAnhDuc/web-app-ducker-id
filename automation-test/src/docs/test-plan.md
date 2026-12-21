@@ -35,7 +35,8 @@ app `blog`) hoặc không phải database mà API đang test đọc (`assertSeed
 client cho một lượt chạy đầy đủ.** `next dev` giữ mọi route đã compile trong bộ nhớ và vượt 3 GB chỉ trong một lô UI;
 trên máy 16 GB, cả stack bị kill. `next dev` vẫn ổn khi chạy một module. Hiện không còn hành vi nào chỉ có ở dev mà
 suite phải phân biệt: effect chạy hai lần của React StrictMode từng làm trang reset verify magic link hai lần
-(BUG-PASSWORD-03, đã sửa 2026-10-15). Helper `isDevBuild` trong `src/tests/e2e/password/helpers.ts` vẫn còn cho
+(BUG-PASSWORD-03), rồi treo ở "Verifying..." (BUG-PASSWORD-06); từ 2026-12-21 verify chỉ kiểm tra link nên gọi lặp
+không còn hại gì. Helper `isDevBuild` trong `src/tests/e2e/password/helpers.ts` vẫn còn cho
 trường hợp cần phân biệt dev / production build về sau.
 
 Thêm hai quy tắc, đều học được qua thực tế:

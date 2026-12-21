@@ -16,7 +16,8 @@ import {
   MagicLinkCooldownGuard,
   MagicLinkResendLimitGuard,
   AuthExistsGuard,
-  ResetTokenValidGuard
+  ResetTokenValidGuard,
+  MagicLinkValidGuard
 } from "./guards";
 // others
 import { ForgotPasswordService } from "./services/forgot-password";
@@ -47,6 +48,7 @@ export const createForgotPasswordModule = (
   );
   const authExistsGuard = new AuthExistsGuard(userService);
   const resetTokenValidGuard = new ResetTokenValidGuard(resetTokenRepo);
+  const magicLinkValidGuard = new MagicLinkValidGuard(magicLinkRepo);
 
   const otpStrategy = new OtpForgotPasswordStrategy(
     otpRepo,
@@ -60,21 +62,23 @@ export const createForgotPasswordModule = (
   );
   const magicLinkStrategy = new MagicLinkForgotPasswordStrategy(
     magicLinkRepo,
-    resetTokenRepo,
     emailDispatcher,
     magicLinkCooldownGuard,
     magicLinkResendLimitGuard,
     authExistsGuard,
+    magicLinkValidGuard,
     auditService
   );
 
   const forgotPasswordService = new ForgotPasswordService(
     authService,
     resetTokenRepo,
+    magicLinkRepo,
     otpStrategy,
     magicLinkStrategy,
     authExistsGuard,
     resetTokenValidGuard,
+    magicLinkValidGuard,
     auditService
   );
 

@@ -83,6 +83,23 @@ describe("forgot-password request DTOs match the Joi schemas", () => {
       resetTokenTooShort: { ...valid, resetToken: TOKEN.slice(1) },
       resetTokenTooLong: { ...valid, resetToken: `${TOKEN}a` },
       resetTokenUpperCase: { ...valid, resetToken: TOKEN.toUpperCase() },
+      magicLinkTokenInstead: {
+        email: EMAIL,
+        magicLinkToken: TOKEN,
+        newPassword: PASSWORD
+      },
+      bothTokens: { ...valid, magicLinkToken: TOKEN },
+      magicLinkTokenNullBesideResetToken: { ...valid, magicLinkToken: null },
+      magicLinkTokenTooShort: {
+        email: EMAIL,
+        magicLinkToken: TOKEN.slice(1),
+        newPassword: PASSWORD
+      },
+      magicLinkTokenUpperCase: {
+        email: EMAIL,
+        magicLinkToken: TOKEN.toUpperCase(),
+        newPassword: PASSWORD
+      },
       newPasswordMissing: { email: EMAIL, resetToken: TOKEN },
       newPasswordNull: { ...valid, newPassword: null },
       newPasswordEmpty: { ...valid, newPassword: "" },

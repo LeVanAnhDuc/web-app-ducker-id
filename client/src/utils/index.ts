@@ -1,4 +1,5 @@
 // libs
+import { isAxiosError } from "axios";
 import { formatDistanceToNow } from "date-fns";
 import { enUS, vi } from "date-fns/locale";
 import { toast } from "sonner";
@@ -80,6 +81,12 @@ export const confirmErrorToast = (message: string): Promise<void> =>
   });
 
 export const errorToast = (message: string) => toast.error(message);
+
+/** The API's `code` (`FORGOT_PASSWORD_MAGIC_LINK_INVALID`, …) of a failed request. */
+export const getApiErrorCode = (error: unknown): string | undefined =>
+  isAxiosError<ErrorResponsePattern>(error)
+    ? error.response?.data?.code
+    : undefined;
 
 export const getCurrentLocale = (): Locale => {
   try {

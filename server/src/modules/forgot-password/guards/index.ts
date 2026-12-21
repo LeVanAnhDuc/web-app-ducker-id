@@ -5,3 +5,4 @@ export { MagicLinkCooldownGuard } from "./magic-link-cooldown.guard";
 export { MagicLinkResendLimitGuard } from "./magic-link-resend-limit.guard";
 export { AuthExistsGuard } from "./auth-exists.guard";
 export { ResetTokenValidGuard } from "./reset-token-valid.guard";
+export { MagicLinkValidGuard } from "./magic-link-valid.guard";

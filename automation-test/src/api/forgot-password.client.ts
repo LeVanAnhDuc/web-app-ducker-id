@@ -6,6 +6,9 @@ import type { BaseClient } from "./base.client";
 // (JSON drops `undefined`) and prove the Joi schema
 // (server/src/validators/schemas/forgot-password.ts).
 export function createForgotPasswordClient(base: BaseClient) {
+  const resetWith = (data: Record<string, unknown>): Promise<APIResponse> =>
+    base.call("post", "/auth/forgot-password/reset", { data });
+
   return {
     // ── one-time code ─────────────────────────────────────────────────────
     sendOtp(email?: string): Promise<APIResponse> {
@@ -32,16 +35,26 @@ export function createForgotPasswordClient(base: BaseClient) {
     },
 
     // ── new password ──────────────────────────────────────────────────────
-    /** POST /auth/forgot-password/reset with the token a verify returned. */
+    /** POST /auth/forgot-password/reset with the reset token an OTP verify returned. */
     reset(
       email?: string,
       resetToken?: string,
       newPassword?: string
     ): Promise<APIResponse> {
-      return base.call("post", "/auth/forgot-password/reset", {
-        data: { email, resetToken, newPassword }
-      });
-    }
+      return resetWith({ email, resetToken, newPassword });
+    },
+
+    /** POST /auth/forgot-password/reset with the magic link's own token. */
+    resetWithMagicLink(
+      email: string,
+      magicLinkToken: string,
+      newPassword: string
+    ): Promise<APIResponse> {
+      return resetWith({ email, magicLinkToken, newPassword });
+    },
+
+    /** POST /auth/forgot-password/reset with an arbitrary body. */
+    resetWith
   };
 }
 
