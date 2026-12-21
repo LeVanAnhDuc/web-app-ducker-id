@@ -64,12 +64,6 @@ const eslintConfig = [
       ...pluginReact.configs.recommended.rules,
       ...pluginReactHooks.configs.recommended.rules,
       ...pluginNext.configs.recommended.rules,
-      // eslint-config-next 16 brings eslint-plugin-react-hooks 7, whose
-      // recommended set adds React Compiler rules. They flag 14 existing
-      // components; fixing them is its own change, not part of the upgrade.
-      "react-hooks/purity": "off",
-      "react-hooks/refs": "off",
-      "react-hooks/set-state-in-effect": "off",
       // Cấu hình không bắt lỗi type globals
       "no-undef": "off",
       "@typescript-eslint/no-unused-vars": "error",

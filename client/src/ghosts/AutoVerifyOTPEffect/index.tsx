@@ -13,7 +13,12 @@ const AutoVerifyOtpEffect = ({
   onVerify: () => void;
 }) => {
   const onVerifyRef = useRef(onVerify);
-  onVerifyRef.current = onVerify;
+
+  // Effects run in declaration order, so the verify effect below always
+  // sees the latest callback.
+  useEffect(() => {
+    onVerifyRef.current = onVerify;
+  });
 
   useEffect(() => {
     if (otpValue.length === otpLength) {

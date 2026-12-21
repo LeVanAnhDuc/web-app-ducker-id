@@ -1,7 +1,7 @@
 "use client";
 
 // libs
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { format, isValid, parse } from "date-fns";
 import { CalendarIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -49,15 +49,17 @@ const CustomDateInput = ({
     value ? format(value, displayFormat) : ""
   );
   const [month, setMonth] = useState<Date | undefined>(value);
+  const [prevValue, setPrevValue] = useState(value);
+  const [prevFormat, setPrevFormat] = useState(displayFormat);
 
-  useEffect(() => {
-    if (!value) {
-      setInputValue("");
-      return;
-    }
-    setInputValue(format(value, displayFormat));
-    setMonth(value);
-  }, [value, displayFormat]);
+  // Follow a new `value` from the parent while rendering rather than in an
+  // effect, which would paint one frame with the old text first.
+  if (value !== prevValue || displayFormat !== prevFormat) {
+    setPrevValue(value);
+    setPrevFormat(displayFormat);
+    setInputValue(value ? format(value, displayFormat) : "");
+    if (value) setMonth(value);
+  }
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const text = event.target.value;

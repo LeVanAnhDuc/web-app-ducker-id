@@ -81,8 +81,15 @@ const useListQuery = (filterDefs: ListFilterDef[] = []): ListQueryState => {
   );
   const lastPushedSearch = useRef(urlSearch);
 
-  useEffect(() => {
+  // Back/forward or a link changes the URL search: take it into the input
+  // while rendering, not in an effect.
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
     setSearchInput(urlSearch);
+  }
+
+  useEffect(() => {
     lastPushedSearch.current = urlSearch;
   }, [urlSearch]);
 

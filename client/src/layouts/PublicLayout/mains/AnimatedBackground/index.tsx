@@ -1,7 +1,7 @@
 "use client";
 
 // libs
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   MessageCircle,
   Mail,
@@ -45,6 +45,8 @@ import {
   Monitor
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+// hooks
+import { useHasMounted } from "@/hooks";
 
 // Defined outside component — never recreated
 const ALL_ICONS: LucideIcon[] = [
@@ -97,14 +99,14 @@ interface IconPosition {
 }
 
 const AnimatedBackground = () => {
-  const [positions, setPositions] = useState<IconPosition[]>([]);
-  const [mounted, setMounted] = useState(false);
+  // `false` on the server and during hydration, so the icons — laid out
+  // from the window size — exist only on the client.
+  const mounted = useHasMounted();
   const spotlightRef = useRef<HTMLDivElement>(null);
   const maskLayerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setMounted(true);
-
+  const positions = useMemo(() => {
+    if (!mounted) return [] as IconPosition[];
     const width = window.innerWidth;
     const height = window.innerHeight;
 
@@ -135,8 +137,8 @@ const AnimatedBackground = () => {
       }
     }
 
-    setPositions(generatedPositions);
-  }, []);
+    return generatedPositions;
+  }, [mounted]);
 
   useEffect(() => {
     if (!mounted) return;
