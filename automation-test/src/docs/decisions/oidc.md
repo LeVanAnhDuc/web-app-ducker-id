@@ -8,7 +8,7 @@
 - `server/src/modules/session/**`
 - `server/src/modules/web-app` (đăng ký client)
 - `client/next.config.ts`
-- `client/src/middleware.ts`
+- `client/src/proxy.ts`
 - `docs/specs/oidc-provider/design.md`
 
 Phạm vi ban đầu của module: đăng nhập một lần cho app vệ tinh — discovery, `/oauth/authorize`, `/oauth/token`,

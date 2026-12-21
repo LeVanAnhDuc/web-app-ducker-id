@@ -10,7 +10,7 @@ const { HOME } = CONSTANTS.ROUTES;
 
 const intlMiddleware = createMiddleware(routing);
 
-export const middleware = (request: NextRequest) => {
+export const proxy = (request: NextRequest) => {
   if (request.nextUrl.pathname === HOME) {
     // return NextResponse.redirect(new URL(LOGIN, request.url));
   }
@@ -20,7 +20,7 @@ export const middleware = (request: NextRequest) => {
 
 export const config = {
   // `oauth` và `.well-known` PHẢI được loại trừ: chúng là endpoint OIDC được
-  // rewrite thẳng sang Express, không phải route của Next. Để middleware i18n
+  // rewrite thẳng sang Express, không phải route của Next. Để proxy i18n
   // chạm vào là nó gắn tiền tố locale (/vi/oauth/authorize) và phá hợp đồng
   // redirect_uri mà app vệ tinh đã đăng ký.
   //

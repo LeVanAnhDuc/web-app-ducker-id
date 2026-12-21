@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # Ducker ID (web-app-ducker-id)
 
-Ducker ID (Identity Management System) is the sign-in gateway and app launcher portal for the owner's constellation of satellite web apps: it owns accounts, authentication flows, the app registry and the admin console. Monorepo with `client/` (Next.js 15, React 19, TypeScript, Tailwind v4, shadcn/ui, TanStack Query, Zustand, next-intl) and `server/` (Express 5, MongoDB/Mongoose 9, Redis + BullMQ, JWT, class-validator, Jest) — formerly the two separate repos `web-store-apps` (client) and `api-web-store-apps` (api), merged via `git subtree`.
+Ducker ID (Identity Management System) is the sign-in gateway and app launcher portal for the owner's constellation of satellite web apps: it owns accounts, authentication flows, the app registry and the admin console. Monorepo with `client/` (Next.js 16, React 19, TypeScript, Tailwind v4, shadcn/ui, TanStack Query, Zustand, next-intl) and `server/` (Express 5, MongoDB/Mongoose 9, Redis + BullMQ, JWT, class-validator, Jest) — formerly the two separate repos `web-store-apps` (client) and `api-web-store-apps` (api), merged via `git subtree`.
 
 `README.md` is the user-facing description — every shipped feature, the tech-stack table, setup steps and the folder tree. This file covers what the README does not: how the pieces wire together and where the traps are.
 
@@ -19,7 +19,7 @@ Ducker ID (Identity Management System) is the sign-in gateway and app launcher p
 
 The OIDC core is implemented — `/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, discovery and JWKS, with Authorization Code + PKCE. Missing from MVP-1: consent screen, `/oauth/introspect`, `/oauth/revoke`, refresh-token grant and back-channel logout. See `docs/project-goals.md` and `docs/unfinished-features.md`.
 
-**These endpoints do not live under `/api/v1`.** OIDC discovery must sit at the origin root, so `oauth.routes.ts` (the one remaining Express router) is mounted straight onto `app` by `mountHttp` in `loaders/http.ts`, and `client/next.config.ts` rewrites `/oauth/*` and `/.well-known/*` to the API. The client's `middleware.ts` matcher excludes both — letting next-intl touch them would prefix a locale and break every registered `redirect_uri`.
+**These endpoints do not live under `/api/v1`.** OIDC discovery must sit at the origin root, so `oauth.routes.ts` (the one remaining Express router) is mounted straight onto `app` by `mountHttp` in `loaders/http.ts`, and `client/next.config.ts` rewrites `/oauth/*` and `/.well-known/*` to the API. The client's `proxy.ts` matcher (Next 16's name for middleware) excludes both — letting next-intl touch them would prefix a locale and break every registered `redirect_uri`.
 
 ## Commands
 
@@ -157,7 +157,7 @@ Notifications follow the same shape. A module that wants to tell a user somethin
 
 Files under `src/app/[locale]/(public|private)/…` are thin wrappers; the real screen is `src/views/<Page>/` with `mains/` (page sections), `components/` (local UI), `hooks/` (React Query) and `ghosts/`. **Ghosts** (`src/ghosts/`, also per view) are headless components that render `null` and exist only for a side effect — `TokenRefresher`, `TableLoadingAnnouncer`, `AutoVerifyOTPEffect`.
 
-- **Auth is not in middleware.** `src/middleware.ts` handles locale routing only; access control is `AuthGuardLayout` / `GuestGuardLayout` / `AdminGuardLayout` / `SessionGate` in `src/layouts/`. `AdminGuardLayout` wraps the `(admin)` route group and `router.replace`s a non-admin to Home before the admin shell renders; it reads the role from the id token, so the API's `adminGuard` remains the real boundary.
+- **Auth is not in the proxy.** `src/proxy.ts` (Next 16's renamed middleware) handles locale routing only; access control is `AuthGuardLayout` / `GuestGuardLayout` / `AdminGuardLayout` / `SessionGate` in `src/layouts/`. `AdminGuardLayout` wraps the `(admin)` route group and `router.replace`s a non-admin to Home before the admin shell renders; it reads the role from the id token, so the API's `adminGuard` remains the real boundary.
 - **Tokens:** the access token lives in the Zustand `auth` slice **in memory only**, never persisted. `ghosts/TokenRefresher` polls every 30s and refreshes when under 60s of life remains; `libs/axios.ts` attaches it as a Bearer header and force-logs-out when a 401 carries `REFRESH_TOKEN_REQUIRED` / `REFRESH_TOKEN_INVALID`. Outside React, read it with `useAuthStore.getState()`.
 - **API proxy:** axios `baseURL` is `NEXT_PUBLIC_API_PREFIX` (`/api/v1`) and `next.config.ts` rewrites that prefix to `API_SERVER_URL`. Never hardcode a backend origin. One file per feature under `src/requests/`.
 - **List pages are one system:** `useListQuery(filterDefs)` keeps search/filter/page/sort in the **URL query params** as source of truth, rendered through `components/PageContainer/*` (`PageShell` → `PageHeader` → `PageToolbar` → `PageContent`) plus `CustomTable` and `CustomPagination`. Filter definitions and table columns are declared as data in `src/dataSources/<Feature>/`. Build React Query params from `query.appliedSearch` (debounced), not `query.search` (the live value — it refetches on every keystroke).

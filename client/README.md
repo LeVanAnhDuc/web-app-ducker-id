@@ -1,12 +1,12 @@
 # web-app-ducker-id — Client
 
-Next.js 15 frontend for **Ducker ID (Identity Management System)** — a central Identity Provider combined with a launcher portal for a constellation of satellite web apps. Provides the UI for multi-factor auth flows, the OAuth consent screen, an app dashboard (entitlement-aware), user profile / account settings, and admin operations.
+Next.js 16 frontend for **Ducker ID (Identity Management System)** — a central Identity Provider combined with a launcher portal for a constellation of satellite web apps. Provides the UI for multi-factor auth flows, the OAuth consent screen, an app dashboard (entitlement-aware), user profile / account settings, and admin operations.
 
 ## Tech Stack
 
 | Layer           | Technology                                  |
 | --------------- | ------------------------------------------- |
-| Framework       | Next.js 15 (App Router) + React 19          |
+| Framework       | Next.js 16 (App Router) + React 19          |
 | Language        | TypeScript 5                                |
 | Styling         | Tailwind CSS v4 + shadcn/ui + Radix UI      |
 | State           | Zustand 5 (client) + React Query 5 (server) |
@@ -96,7 +96,7 @@ src/
 ├── ghosts/                    # Headless side-effect components
 ├── dataSources/               # Static UI data (table columns, enums)
 ├── layouts/                   # Layout components
-└── middleware.ts              # Locale routing middleware
+└── proxy.ts                   # Locale routing (Next 16 proxy, formerly middleware)
 ```
 
 ## Features
