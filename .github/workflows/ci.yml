@@ -2,9 +2,12 @@
 #   Stage 0 — changes: package nào có file đổi? Chỉ job của package đó chạy, còn lại "skipped".
 #   Stage 1 — verify:  tối đa 4 job song song, không cần app chạy (lint, type-check, format,
 #                      unit test, SAST bằng Opengrep).
-#   Stage 2 — build:   build image, quét Trivy, push ghcr.io (chỉ khi push lên main)
-#                      với tag `latest` + CalVer `YYYY.MM.DD-<sha7>`.
-#                      PR: chỉ app có thay đổi. Push main: cả 2 app, để mỗi SHA đủ cặp image.
+#   Stage 2 — build:   build image + quét Trivy, lưu image thành artifact (KHÔNG push).
+#   Stage 3 — test:    dựng stack từ chính image stage 2 (compose.ci.yaml), song song:
+#                      e2e-smoke (Playwright @smoke) và dast (ZAP baseline, chỉ báo).
+#   Stage 4 — publish: push ghcr.io `latest` + CalVer `YYYY.MM.DD-<sha7>` — chỉ push lên
+#                      main và chỉ khi stage 3 xanh: image chưa qua e2e không lên registry.
+# Stage 3 cần cả 2 image, nên có thay đổi ở server/client/automation-test là build cả 2.
 # Job id dạng <stage>-<đích> (id không được chứa ":"); tên hiển thị dạng "<stage>: <đích>".
 name: CI
 
@@ -35,6 +38,7 @@ jobs:
       automation-test: ${{ steps.filter.outputs.automation-test }}
       sast: ${{ steps.filter.outputs.sast }}
       apps: ${{ steps.apps.outputs.apps }}
+      version: ${{ steps.apps.outputs.version }}
     steps:
       - uses: actions/checkout@v4 # push cần git history để so với commit trước
       - uses: dorny/paths-filter@v3
@@ -56,20 +60,24 @@ jobs:
               - "client/**"
               - ".opengrep/**"
               - ".github/workflows/**"
-      - name: App cần build ở stage 2
+      # Tính MỘT lần ở đây: build và publish dùng chung, không lệch ngày khi chạy qua nửa đêm UTC.
+      - name: App cần build + tag CalVer
         id: apps
         env:
           EVENT: ${{ github.event_name }}
           SERVER: ${{ steps.filter.outputs.server }}
           CLIENT: ${{ steps.filter.outputs.client }}
+          SUITE: ${{ steps.filter.outputs.automation-test }}
         run: |
-          if [ "$EVENT" = "push" ]; then
+          if [ "$EVENT" = "push" ] || [ "$SERVER" = "true" ] || [ "$CLIENT" = "true" ] || [ "$SUITE" = "true" ]; then
             apps='["server","client"]'
           else
-            apps=$(jq -cn --arg s "$SERVER" --arg c "$CLIENT" \
-              '[if $s == "true" then "server" else empty end, if $c == "true" then "client" else empty end]')
+            apps='[]'
           fi
-          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          {
+            echo "apps=$apps"
+            echo "version=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          } >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
   # Stage 1 — verify
@@ -241,34 +249,25 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write # quyền ghi để push image lên ghcr.io
     strategy:
       fail-fast: false
       matrix:
         app: ${{ fromJSON(needs.changes.outputs.apps) }} # mỗi app một job song song
+    env:
+      APP: ${{ matrix.app }}
+      VERSION: ${{ needs.changes.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      # Tag: `latest` (luôn là bản mới nhất của main) + CalVer `YYYY.MM.DD-<sha7>` cố định
-      # để rollback. Ngày theo UTC lúc build; sha7 nối tag về đúng commit.
-      - name: Tên image và tag (ghcr.io bắt buộc chữ thường)
-        env:
-          APP: ${{ matrix.app }}
-        run: |
-          {
-            echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-$APP"
-            echo "VERSION=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
-            echo "CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } >> "$GITHUB_ENV"
+      - name: Tên image (ghcr.io bắt buộc chữ thường)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-$APP" >> "$GITHUB_ENV"
       - name: Build
-        env:
-          APP: ${{ matrix.app }}
         run: >
           docker build
-          -t "$IMAGE:$VERSION" -t "$IMAGE:latest"
+          -t "$IMAGE:$VERSION"
           --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           --label "org.opencontainers.image.revision=$GITHUB_SHA"
           --label "org.opencontainers.image.version=$VERSION"
-          --label "org.opencontainers.image.created=$CREATED"
+          --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           --label "org.opencontainers.image.title=ducker-id-$APP"
           "./$APP"
       - name: Cổng Trivy (chặn lỗi CRITICAL đã có bản sửa)
@@ -276,9 +275,169 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
           aquasec/trivy:0.69.3 image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1
           "$IMAGE:$VERSION"
-      - name: Push lên ghcr.io (CalVer trước, latest sau)
-        if: github.event_name == 'push' && !env.ACT # PR chỉ kiểm tra, không push; chạy bằng act thì bỏ qua
+      # Mỗi job là một máy riêng: image đi sang stage 3 và 4 dưới dạng artifact.
+      - name: Lưu image thành file
+        run: docker save "$IMAGE:$VERSION" | gzip -1 > "image-$APP.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.app }}
+          path: image-${{ matrix.app }}.tar.gz
+          retention-days: 1
+          compression-level: 0 # đã gzip
+
+  # ---------------------------------------------------------------------------
+  # Stage 3 — test (dựng stack thật từ image stage 2)
+  # ---------------------------------------------------------------------------
+  test-e2e-smoke:
+    name: "test: e2e-smoke"
+    needs: [changes, build]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.changes.outputs.version }}
+      # Cấu hình suite: shell thắng automation-test/.env và .env.example của app.
+      E2E_BASE_URL: http://localhost:3000
+      E2E_API_URL: http://localhost:5000
+      DB_NAME: ducker-id-e2e
+      DB_URL: mongodb://localhost:27017/?directConnection=true
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: Nạp image + dựng stack
         run: |
+          for f in image-*.tar.gz; do gunzip -c "$f" | docker load; done
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "SERVER_IMAGE=$prefix-server:$VERSION"
+            echo "CLIENT_IMAGE=$prefix-client:$VERSION"
+          } >> "$GITHUB_ENV"
+          # Secret chỉ cho lần chạy này (compose đọc server/.env.docker làm compose secret).
+          {
+            echo "JWT_ACCESS_SECRET=$(openssl rand -base64 48)"
+            echo "JWT_REFRESH_SECRET=$(openssl rand -base64 48)"
+            echo "JWT_ID_SECRET=$(openssl rand -base64 48)"
+          } > server/.env.docker
+      - name: Khởi động mongo, redis, server, client
+        run: >
+          docker compose -f compose.yaml -f compose.ci.yaml
+          up -d --no-build --wait --wait-timeout 180
+      - name: Seed DB e2e
+        run: >
+          docker compose -f compose.yaml -f compose.ci.yaml
+          run --rm server node dist/src/database/seeders/index.js
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: automation-test/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: automation-test/pnpm-lock.yaml
+      - name: Cài suite + Chromium
+        working-directory: automation-test
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Playwright @smoke
+        working-directory: automation-test
+        run: pnpm test:smoke
+      - name: Log container khi đỏ
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.ci.yaml logs --no-color --tail 200 server client
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: automation-test/playwright-report
+          retention-days: 7
+
+  test-dast:
+    name: "test: dast"
+    needs: [changes, build]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.changes.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: Nạp image + dựng stack
+        run: |
+          for f in image-*.tar.gz; do gunzip -c "$f" | docker load; done
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "SERVER_IMAGE=$prefix-server:$VERSION"
+            echo "CLIENT_IMAGE=$prefix-client:$VERSION"
+          } >> "$GITHUB_ENV"
+          {
+            echo "JWT_ACCESS_SECRET=$(openssl rand -base64 48)"
+            echo "JWT_REFRESH_SECRET=$(openssl rand -base64 48)"
+            echo "JWT_ID_SECRET=$(openssl rand -base64 48)"
+          } > server/.env.docker
+          docker compose -f compose.yaml -f compose.ci.yaml up -d --no-build --wait --wait-timeout 180
+      # Baseline = spider + quét THỤ ĐỘNG (header, cookie, lộ thông tin), không gửi request tấn công.
+      # -I: cảnh báo không làm job đỏ — giai đoạn này chỉ báo, xem kết quả rồi mới chọn rule FAIL.
+      - name: ZAP baseline (client)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:3000 -m 1 -I -r report.html -J report.json
+      - name: Tóm tắt cảnh báo
+        if: always()
+        run: |
+          [ -f zap/report.json ] || exit 0
+          jq -r '.site[].alerts[] | "\(.riskdesc)\t\(.alert)\t\(.count) chỗ"' zap/report.json | sort -u | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-report
+          path: zap/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Stage 4 — publish (chỉ push lên main, chỉ khi stage 3 xanh)
+  # ---------------------------------------------------------------------------
+  publish:
+    name: "publish: ${{ matrix.app }}"
+    needs: [changes, build, test-e2e-smoke, test-dast]
+    if: >-
+      always()
+      && github.event_name == 'push'
+      && needs.build.result == 'success'
+      && needs.test-e2e-smoke.result == 'success'
+      && needs.test-dast.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # quyền ghi để push image lên ghcr.io
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
+    env:
+      APP: ${{ matrix.app }}
+      VERSION: ${{ needs.changes.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-${{ matrix.app }}
+      - name: Push lên ghcr.io (CalVer trước, latest sau)
+        if: ${{ !env.ACT }} # chạy bằng act thì bỏ qua
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}-$APP"
+          gunzip -c "image-$APP.tar.gz" | docker load
+          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$IMAGE:$VERSION"
           docker push "$IMAGE:latest"

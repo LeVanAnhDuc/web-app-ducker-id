@@ -1,0 +1,25 @@
+# Stage 3 của CI (test: e2e-smoke, test: dast): GỘP lên compose.yaml, chỉ ghi chỗ khác.
+#   SERVER_IMAGE=… CLIENT_IMAGE=… docker compose -f compose.yaml -f compose.ci.yaml up -d --no-build --wait
+#   docker compose -f compose.yaml -f compose.ci.yaml run --rm server node dist/src/database/seeders/index.js
+# - Chạy image Stage 2 đã build + quét (không build lại): đúng thứ sẽ được publish.
+# - Mở cổng mongo/redis cho runner: suite đọc Mongo và gài mã OTP vào Redis.
+#   Test nối bằng ?directConnection=true — thành viên replica set tên `mongo:27017`, runner không phân giải được.
+# - DB riêng ducker-id-e2e: suite từ chối DB không phải bản seed.
+
+services:
+  mongo:
+    ports:
+      - "127.0.0.1:27017:27017"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  server:
+    image: ${SERVER_IMAGE:?SERVER_IMAGE chưa đặt}
+    environment:
+      DB_NAME: ducker-id-e2e
+      OIDC_ISSUER: http://localhost:3000 # origin trình duyệt thấy (client rewrite /oauth về server)
+
+  client:
+    image: ${CLIENT_IMAGE:?CLIENT_IMAGE chưa đặt}
