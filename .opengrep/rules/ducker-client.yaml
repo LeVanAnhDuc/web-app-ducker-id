@@ -1,0 +1,27 @@
+# Convention của client (CLAUDE.md) biến thành kiểm tra tự động — chạy ở job "verify: sast".
+# Test trong ducker-client.tsx cùng thư mục.
+rules:
+  - id: ducker-no-hardcoded-api-origin
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Không hardcode origin của backend. Gọi API qua axios với `NEXT_PUBLIC_API_PREFIX`
+      (`/api/v1`); `next.config.ts` rewrite nó về `API_SERVER_URL`.
+    patterns:
+      - pattern: '"$URL"'
+      - metavariable-regex:
+          metavariable: $URL
+          regex: ^https?://[^/"]+:5000(/|$)
+    paths:
+      include: ["/client/src/", "/.opengrep/rules/"]
+
+  - id: ducker-no-dangerous-html
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      `dangerouslySetInnerHTML` mở đường XSS. Render text qua JSX; nếu thật sự cần HTML,
+      sanitize trước và ghi lý do bằng `// nosemgrep`.
+    pattern: <$EL ... dangerouslySetInnerHTML={...} ... />
+    paths:
+      include: ["/client/src/", "/.opengrep/rules/"]
+      exclude: ["/client/src/components/ui/"] # shadcn, coi như bất biến (chart.tsx chèn CSS)

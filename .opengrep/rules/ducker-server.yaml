@@ -1,0 +1,89 @@
+# Convention của server (CLAUDE.md) biến thành kiểm tra tự động — chạy ở job "verify: sast".
+# Mỗi rule có test trong ducker-server.ts cùng thư mục (`// ruleid:` phải bắt, `// ok:` không được bắt).
+# Bỏ qua có lý do: `// nosemgrep: <rule-id> -- <lý do>` ngay trên dòng bị bắt.
+rules:
+  - id: ducker-no-process-env
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Đọc cấu hình qua `@/constants/env` (đã validate bằng EnvVariables), không đọc
+      `process.env` trực tiếp. Biến mới: thêm vào `utils/env/env.schema.ts`.
+    pattern: process.env
+    paths:
+      include: ["/server/src/", "/.opengrep/rules/"]
+      exclude:
+        - "/server/src/constants/env.ts"
+        - "/server/src/utils/env/"
+        - "*.spec.ts"
+
+  - id: ducker-no-mongoose-session
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Không truyền `session` vào query Mongoose. Dùng `@Transactional()`: mọi query tự
+      tham gia transaction; có key `session` (kể cả undefined) là Mongoose bỏ transaction ngầm.
+    pattern-either:
+      - pattern: "$M.$METHOD(..., {..., session: $S, ...})"
+      - pattern: "$Q.session($S)"
+    paths:
+      include: ["/server/src/", "/.opengrep/rules/"]
+      exclude: ["*.spec.ts"]
+
+  - id: ducker-no-plain-error
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Lỗi trên đường request phải là một lớp `AppError` từ `@/exceptions` (có status,
+      code và key i18n). `new Error` chỉ hợp lệ cho lỗi lập trình lúc boot (routing, openapi).
+    pattern: new Error(...)
+    paths:
+      include:
+        - "/server/src/modules/"
+        - "/server/src/middlewares/"
+        - "/server/src/services/"
+        - "/.opengrep/rules/"
+      exclude: ["*.spec.ts", "/server/src/modules/*/services/spec/"]
+
+  - id: ducker-no-catch-next
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Express 5 tự chuyển lỗi throw / promise reject tới error filter. Bỏ
+      `try { … } catch (e) { next(e) }`, cứ để lỗi được ném ra.
+    pattern: |
+      try { ... } catch ($E) { ... next($E); ... }
+    paths:
+      include: ["/server/src/", "/.opengrep/rules/"]
+      exclude: ["*.spec.ts"]
+
+  - id: ducker-service-no-req-res
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Service không nhận `req` / `res` của Express. Controller truyền DTO đã validate;
+      thông tin người gọi lấy từ `RequestContext.getClient()`.
+    # Regex thay vì pattern import: pattern `import { ..., X, ... }` của TS khớp lan ra cả file.
+    pattern-regex: import\s+(type\s+)?\{[^}]*\b(Request|Response)\b[^}]*\}\s*from\s*["']express["']
+    paths:
+      include:
+        - "*.service.ts"
+        - "/server/src/modules/*/services/"
+        - "/.opengrep/rules/"
+      exclude: ["*.spec.ts"]
+
+  - id: ducker-jwt-verify-algorithms
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      `jwt.verify` phải liệt kê `algorithms` để token chỉ được ký bằng đúng thuật toán
+      mong đợi (chặn tấn công đổi thuật toán).
+    # Chỉ đối tượng import từ "jsonwebtoken" — không bắt otpRepo.verify(...) hay các .verify khác.
+    patterns:
+      - pattern-inside: |
+          import $JWT from "jsonwebtoken";
+          ...
+      - pattern: $JWT.verify($TOKEN, $KEY, ...)
+      - pattern-not: "$JWT.verify($TOKEN, $KEY, {..., algorithms: $A, ...}, ...)"
+    paths:
+      include: ["/server/src/", "/.opengrep/rules/"]
+      exclude: ["*.spec.ts"]

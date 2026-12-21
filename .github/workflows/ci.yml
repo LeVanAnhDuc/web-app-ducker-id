@@ -1,6 +1,7 @@
 # CI cho Ducker ID, chia theo stage (GitHub Actions không có "stage": ghép bằng `needs`).
 #   Stage 0 — changes: package nào có file đổi? Chỉ job của package đó chạy, còn lại "skipped".
-#   Stage 1 — verify:  tối đa 3 job song song, không cần app chạy (lint, type-check, format, unit test).
+#   Stage 1 — verify:  tối đa 4 job song song, không cần app chạy (lint, type-check, format,
+#                      unit test, SAST bằng Opengrep).
 #   Stage 2 — build:   build image, quét Trivy, push ghcr.io (chỉ khi push lên main)
 #                      với tag `latest` + CalVer `YYYY.MM.DD-<sha7>`.
 #                      PR: chỉ app có thay đổi. Push main: cả 2 app, để mỗi SHA đủ cặp image.
@@ -32,6 +33,7 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       client: ${{ steps.filter.outputs.client }}
       automation-test: ${{ steps.filter.outputs.automation-test }}
+      sast: ${{ steps.filter.outputs.sast }}
       apps: ${{ steps.apps.outputs.apps }}
     steps:
       - uses: actions/checkout@v4 # push cần git history để so với commit trước
@@ -48,6 +50,11 @@ jobs:
             automation-test:
               - "automation-test/**"
               - "server/src/database/seeders/data/**" # config của suite đọc tài khoản seed ở đây
+              - ".github/workflows/**"
+            sast:
+              - "server/**"
+              - "client/**"
+              - ".opengrep/**"
               - ".github/workflows/**"
       - name: App cần build ở stage 2
         id: apps
@@ -152,12 +159,77 @@ jobs:
         run: pnpm coverage:check
       # Bộ e2e/API (pnpm test) cần cả stack chạy: chưa có trong CI.
 
+  verify-sast:
+    name: "verify: sast"
+    needs: changes
+    if: needs.changes.outputs.sast == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload SARIF lên GitHub Code Scanning
+      actions: read
+    env:
+      # Binary ghim theo sha256 (chữ ký Sigstore đã kiểm khi chọn bản này).
+      OPENGREP_VERSION: v2.2.0
+      OPENGREP_SHA256: c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quy tắc cộng đồng (ghim commit, chỉ các thư mục security)
+        uses: actions/checkout@v4
+        with:
+          repository: opengrep/opengrep-rules
+          ref: f1d2b562b414783763fd02a6ed2736eaed622efa
+          path: .community-rules
+          sparse-checkout: |
+            javascript/express/security
+            javascript/jsonwebtoken/security
+            javascript/lang/security
+            typescript/react/security
+      - name: Cài Opengrep (kiểm sha256 trước khi chạy)
+        run: |
+          curl -fsSL -o /usr/local/bin/opengrep \
+            "https://github.com/opengrep/opengrep/releases/download/$OPENGREP_VERSION/opengrep_linux_x86"
+          echo "$OPENGREP_SHA256  /usr/local/bin/opengrep" | sha256sum -c -
+          chmod +x /usr/local/bin/opengrep
+          opengrep --version
+      - name: Test các quy tắc của dự án
+        run: opengrep scan --test .opengrep/rules
+      # Không quét: bộ rule + test của nó, rule cộng đồng, suite Playwright và spec.
+      - name: Quy tắc của dự án (chặn khi vi phạm)
+        id: project
+        run: >
+          opengrep scan --config .opengrep/rules
+          --exclude .opengrep --exclude .community-rules --exclude automation-test --exclude '*.spec.ts'
+          --error --sarif-output=project.sarif .
+      - name: Quy tắc cộng đồng (chỉ báo, không chặn)
+        if: always() && steps.project.outcome != 'skipped'
+        run: >
+          opengrep scan
+          --config .community-rules/javascript/express/security
+          --config .community-rules/javascript/jsonwebtoken/security
+          --config .community-rules/javascript/lang/security
+          --config .community-rules/typescript/react/security
+          --exclude .opengrep --exclude .community-rules --exclude automation-test --exclude '*.spec.ts'
+          --sarif-output=community.sarif .
+      - name: Đưa kết quả dự án lên Code Scanning
+        if: always() && hashFiles('project.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: project.sarif
+          category: opengrep-project
+      - name: Đưa kết quả cộng đồng lên Code Scanning
+        if: always() && hashFiles('community.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: community.sarif
+          category: opengrep-community
+
   # ---------------------------------------------------------------------------
   # Stage 2 — build
   # ---------------------------------------------------------------------------
   build:
     name: "build: ${{ matrix.app }}"
-    needs: [changes, verify-server, verify-client, verify-automation-test]
+    needs: [changes, verify-server, verify-client, verify-automation-test, verify-sast]
     # Job bị skip ở stage 1 (package không đổi) vẫn cho qua; chỉ chặn khi có job đỏ hoặc bị huỷ.
     # Thiếu always() thì một job skipped làm build skipped theo.
     if: >-
