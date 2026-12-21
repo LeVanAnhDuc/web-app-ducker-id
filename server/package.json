@@ -57,7 +57,7 @@
     "jsonwebtoken": "^9.0.3",
     "migrate-mongo": "14.0.7",
     "mongoose": "^9.13.6",
-    "nodemailer": "^6.9.14",
+    "nodemailer": "^10.6.8",
     "rate-limit-redis": "^4.3.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
