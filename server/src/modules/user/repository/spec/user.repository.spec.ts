@@ -89,7 +89,7 @@ describe("MongoUserRepository.updateById", () => {
     expect(mockedFindByIdAndUpdate).toHaveBeenCalledWith(
       "u1",
       { $set: { fullName: "Hoa Tran", phone: "0901234567" } },
-      { new: true }
+      { returnDocument: "after" }
     );
   });
 
@@ -103,7 +103,7 @@ describe("MongoUserRepository.updateById", () => {
     expect(mockedFindByIdAndUpdate).toHaveBeenCalledWith(
       "u1",
       { $set: { fullName: "Hoa Tran" }, $unset: { phone: "", address: "" } },
-      { new: true }
+      { returnDocument: "after" }
     );
   });
 });

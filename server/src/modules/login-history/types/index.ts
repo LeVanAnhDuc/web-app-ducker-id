@@ -1,5 +1,5 @@
 // types
-import type { Schema, Document } from "mongoose";
+import type { Document, Types } from "mongoose";
 import type { ClientInfo } from "@/utils/request-context";
 import type {
   LOGIN_METHODS,
@@ -33,8 +33,8 @@ export type DeviceType = (typeof DEVICE_TYPES)[keyof typeof DEVICE_TYPES];
 export type ClientType = (typeof CLIENT_TYPES)[keyof typeof CLIENT_TYPES];
 
 export interface LoginHistoryDocument extends Document {
-  _id: Schema.Types.ObjectId;
-  userId: Schema.Types.ObjectId | null;
+  _id: Types.ObjectId;
+  userId: Types.ObjectId | null;
   usernameAttempted: string;
   method: LoginMethod;
   status: LoginStatus;
@@ -52,20 +52,20 @@ export interface LoginHistoryDocument extends Document {
   anomalyReasons: string[];
   // Rows written before login-history-app-source lack the next four fields.
   source?: LoginSource;
-  webAppId?: Schema.Types.ObjectId | PopulatedLoginWebApp | null;
+  webAppId?: Types.ObjectId | PopulatedLoginWebApp | null;
   clientName?: string | null;
   interactive?: boolean;
   createdAt: Date;
 }
 
 export interface PopulatedLoginWebApp {
-  _id: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
   displayName: string;
   iconUrl?: string | null;
 }
 
 export interface CreateLoginHistoryData {
-  userId: Schema.Types.ObjectId | string | null;
+  userId: Types.ObjectId | string | null;
   usernameAttempted: string;
   method: LoginMethod;
   status: LoginStatus;
@@ -82,13 +82,13 @@ export interface CreateLoginHistoryData {
   isAnomaly: boolean;
   anomalyReasons: string[];
   source: LoginSource;
-  webAppId: Schema.Types.ObjectId | string | null;
+  webAppId: Types.ObjectId | string | null;
   clientName: string | null;
   interactive: boolean;
 }
 
 export interface LoginEventApp {
-  webAppId: Schema.Types.ObjectId | string;
+  webAppId: Types.ObjectId | string;
   clientName: string;
   interactive: boolean;
 }
@@ -134,7 +134,7 @@ export interface LoginStatsDayBucket {
 }
 
 export interface LoginStatsAppBucket {
-  _id: { webAppId: Schema.Types.ObjectId; clientName: string | null };
+  _id: { webAppId: Types.ObjectId; clientName: string | null };
   count: number;
 }
 
@@ -150,10 +150,10 @@ export interface LoginStatsAggregationResult {
 
 export interface LoginHistoryFilter {
   userId?: string;
-  status?: string;
-  method?: string;
-  deviceType?: string;
-  clientType?: string;
+  status?: LoginStatus;
+  method?: LoginMethod;
+  deviceType?: DeviceType;
+  clientType?: ClientType;
   country?: string;
   city?: string;
   os?: string;

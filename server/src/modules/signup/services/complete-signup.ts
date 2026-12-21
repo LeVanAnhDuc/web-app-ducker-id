@@ -1,5 +1,5 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 import type { Gender } from "@/modules/user/types";
 import type { CompleteSignupBodyDto } from "../dtos/requests";
 import type { CompleteSignupResult } from "../dtos";
@@ -30,8 +30,8 @@ export interface NewAccount {
 }
 
 export interface CreatedAccount {
-  authId: Schema.Types.ObjectId;
-  userId: Schema.Types.ObjectId;
+  authId: Types.ObjectId;
+  userId: Types.ObjectId;
   email: string;
   fullName: string;
 }

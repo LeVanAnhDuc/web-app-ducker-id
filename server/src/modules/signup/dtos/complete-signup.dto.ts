@@ -1,6 +1,6 @@
 // types
 import type { AuthTokensResponse } from "@/modules/authentication/types";
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 // common
 import { ApiProperty } from "@/common/openapi";
 // modules
@@ -48,8 +48,8 @@ export type CompleteSignupResult = Omit<CompleteSignupDto, "tokens"> & {
 
 export const toCompleteSignupDto = (
   account: {
-    authId: Schema.Types.ObjectId;
-    userId: Schema.Types.ObjectId;
+    authId: Types.ObjectId;
+    userId: Types.ObjectId;
     email: string;
     fullName: string;
   },

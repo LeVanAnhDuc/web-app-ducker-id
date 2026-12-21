@@ -1,7 +1,7 @@
 // libs
 import { Types } from "mongoose";
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type { PaginationOptions } from "@/types/common";
 import type {
   RecentAppUsage,
@@ -66,7 +66,10 @@ export class MongoRecentAppRepository implements RecentAppRepository {
             }
           }
         ],
-        { upsert: true }
+        // An array update is an aggregation pipeline; mongoose 9 refuses one
+        // unless the call opts in, so a plain object cannot become one by
+        // accident.
+        { upsert: true, updatePipeline: true }
       ).exec();
 
     try {
@@ -129,7 +132,7 @@ export class MongoRecentAppRepository implements RecentAppRepository {
   ): Promise<{ data: RecentAppUsage[]; total: number }> {
     if (webAppIds.length === 0) return { data: [], total: 0 };
 
-    const filter: FilterQuery<UserAppUsageDocument> = {
+    const filter: QueryFilter<UserAppUsageDocument> = {
       userId: oid(userId),
       hiddenAt: null,
       webAppId: { $in: webAppIds.map(oid) }

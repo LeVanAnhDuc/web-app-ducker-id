@@ -1,5 +1,5 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 import type { ENTITLEMENT_EFFECTS } from "@/modules/entitlement/constants";
 
 export type EntitlementEffect =
@@ -10,11 +10,11 @@ export type EntitlementEffect =
  * exists while the admin's decision differs from what the role would give.
  */
 export interface EntitlementDocument {
-  _id: Schema.Types.ObjectId;
-  userId: Schema.Types.ObjectId;
-  webAppId: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  webAppId: Types.ObjectId;
   effect: EntitlementEffect;
-  updatedBy: Schema.Types.ObjectId;
+  updatedBy: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }

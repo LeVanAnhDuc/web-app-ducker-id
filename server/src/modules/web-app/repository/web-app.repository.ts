@@ -1,5 +1,5 @@
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type {
   WebAppDocument,
   WebAppCreateInput,
@@ -12,7 +12,7 @@ import type { AccessScope, AppAccessRule } from "@/modules/entitlement/types";
 export interface WebAppRepository {
   /** `_id` + `requiredRoles` of every app (any status), or only of `ids`. */
   findAccessRules(ids?: string[]): Promise<AppAccessRule[]>;
-  findAll(filter: FilterQuery<WebAppDocument>): Promise<WebAppDocument[]>;
+  findAll(filter: QueryFilter<WebAppDocument>): Promise<WebAppDocument[]>;
   findById(id: string): Promise<WebAppDocument | null>;
   findByClientId(clientId: string): Promise<WebAppDocument | null>;
   existsByName(name: string): Promise<boolean>;
@@ -23,14 +23,14 @@ export interface WebAppRepository {
     data: WebAppUpdateInput
   ): Promise<WebAppDocument | null>;
   findActivePaginated(
-    filter: FilterQuery<WebAppDocument>,
+    filter: QueryFilter<WebAppDocument>,
     options: { skip: number; limit: number }
   ): Promise<WebAppWithCategories[]>;
   findActiveByIds(
     ids: string[],
     filter: { access: AccessScope; search?: string; categoryId?: string }
   ): Promise<WebAppWithCategories[]>;
-  countActive(filter: FilterQuery<WebAppDocument>): Promise<number>;
+  countActive(filter: QueryFilter<WebAppDocument>): Promise<number>;
   /** Every app referencing the category, active or not. */
   countByCategory(categoryId: string): Promise<number>;
   /** Apps whose only category is `categoryId`. */

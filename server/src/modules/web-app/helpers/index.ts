@@ -1,5 +1,5 @@
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type {
   WebAppDocument,
   WebAppStatus,
@@ -23,8 +23,8 @@ const PUBLIC_TO_STATUS = {
 
 export const buildWebAppFilter = (
   query: AdminAppsQueryDto
-): FilterQuery<WebAppDocument> => {
-  const filter: FilterQuery<WebAppDocument> = {};
+): QueryFilter<WebAppDocument> => {
+  const filter: QueryFilter<WebAppDocument> = {};
 
   if (query.status) filter.status = PUBLIC_TO_STATUS[query.status];
   if (query.categoryId) filter.categoryIds = query.categoryId;

@@ -77,7 +77,9 @@ export class MongoUserRepository implements UserRepository {
     }
     const update = Object.keys($unset).length ? { $set, $unset } : { $set };
 
-    return UserModel.findByIdAndUpdate(userId, update, { new: true })
+    return UserModel.findByIdAndUpdate(userId, update, {
+      returnDocument: "after"
+    })
       .select(
         "email fullName phone avatar address dateOfBirth gender createdAt"
       )

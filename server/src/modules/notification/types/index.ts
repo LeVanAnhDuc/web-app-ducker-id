@@ -1,5 +1,5 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 import type {
   NOTIFICATION_TYPES,
   NOTIFICATION_CATEGORIES
@@ -18,8 +18,8 @@ export type NotificationCategory =
 export type NotificationParams = Record<string, string | number>;
 
 export interface NotificationDocument {
-  _id: Schema.Types.ObjectId;
-  userId: Schema.Types.ObjectId;
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
   type: NotificationType;
   category: NotificationCategory;
   params: NotificationParams;

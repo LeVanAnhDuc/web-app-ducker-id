@@ -1,10 +1,10 @@
 // types
-import type { Schema } from "mongoose";
+import type { Types } from "mongoose";
 
 export interface RefreshTokenDocument {
-  _id: Schema.Types.ObjectId;
-  authId: Schema.Types.ObjectId;
-  webAppId: Schema.Types.ObjectId | null;
+  _id: Types.ObjectId;
+  authId: Types.ObjectId;
+  webAppId: Types.ObjectId | null;
   tokenHash: string;
   isRevoked: boolean;
   revokedAt: Date | null;
@@ -14,8 +14,8 @@ export interface RefreshTokenDocument {
 }
 
 export interface CreateRefreshTokenData {
-  authId: Schema.Types.ObjectId | string;
-  webAppId?: Schema.Types.ObjectId | string | null;
+  authId: Types.ObjectId | string;
+  webAppId?: Types.ObjectId | string | null;
   tokenHash: string;
   expiresAt: Date;
   ip: string;

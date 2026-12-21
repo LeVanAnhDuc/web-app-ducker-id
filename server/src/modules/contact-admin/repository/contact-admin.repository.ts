@@ -1,5 +1,5 @@
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type { ContactDocument, ContactStatus } from "../types";
 import type { PaginationOptions } from "@/types/common";
 
@@ -10,7 +10,7 @@ export type CreateContactInput = Omit<Partial<ContactDocument>, "userId"> & {
 export interface ContactRepository {
   create(data: CreateContactInput): Promise<ContactDocument>;
   findAll(
-    filter: FilterQuery<ContactDocument>,
+    filter: QueryFilter<ContactDocument>,
     options: PaginationOptions
   ): Promise<{ data: ContactDocument[]; total: number }>;
   findById(id: string): Promise<ContactDocument | null>;
@@ -20,7 +20,7 @@ export interface ContactRepository {
   ): Promise<ContactDocument | null>;
   findByUser(
     userId: string,
-    filter: FilterQuery<ContactDocument>,
+    filter: QueryFilter<ContactDocument>,
     options: PaginationOptions
   ): Promise<{ data: ContactDocument[]; total: number }>;
   findByIdForUser(id: string, userId: string): Promise<ContactDocument | null>;
