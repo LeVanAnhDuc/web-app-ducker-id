@@ -209,7 +209,9 @@ jobs:
           opengrep scan --config .opengrep/rules
           --exclude .opengrep --exclude .community-rules --exclude automation-test --exclude '*.spec.ts'
           --error --sarif-output=project.sarif .
-      - name: Quy tắc cộng đồng (chỉ báo, không chặn)
+      # Quét một lần, ghi SARIF (cho Code Scanning) + JSON (cho cổng bên dưới).
+      - name: Quy tắc cộng đồng
+        id: community
         if: always() && steps.project.outcome != 'skipped'
         run: >
           opengrep scan
@@ -218,7 +220,20 @@ jobs:
           --config .community-rules/javascript/lang/security
           --config .community-rules/typescript/react/security
           --exclude .opengrep --exclude .community-rules --exclude automation-test --exclude '*.spec.ts'
-          --sarif-output=community.sarif .
+          --sarif-output=community.sarif --json-output=community.json .
+      # Như Trivy chỉ chặn CRITICAL có bản vá: mức ERROR (mẫu gần như chắc chắn nguy hiểm — shell: true,
+      # eval/vm với input, JWT alg none, XXE…) làm đỏ CI; mức WARNING (cần người xem) chỉ báo.
+      - name: Cổng quy tắc cộng đồng (chặn mức ERROR)
+        if: always() && steps.community.outcome == 'success'
+        run: |
+          errors=$(jq -r '.results[] | select(.extra.severity == "ERROR")
+            | "\(.path):\(.start.line) \(.check_id | split(".") | last)"' community.json)
+          if [ -n "$errors" ]; then
+            echo "::error::Quy tắc cộng đồng mức ERROR:"
+            echo "$errors"
+            exit 1
+          fi
+          echo "Không có kết quả mức ERROR ($(jq '.results | length' community.json) kết quả WARNING/INFO chỉ báo)."
       - name: Đưa kết quả dự án lên Code Scanning
         if: always() && hashFiles('project.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
