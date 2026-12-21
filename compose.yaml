@@ -1,4 +1,4 @@
-# Dựng cả web-app-store: mongo (replica set), redis, server, client.
+# Dựng cả Ducker ID: mongo (replica set), redis, server, client.
 #   Lần đầu: Copy-Item server/.env.docker.example server/.env.docker  (rồi điền secret)
 #   Chạy:    docker compose up -d --build
 #
