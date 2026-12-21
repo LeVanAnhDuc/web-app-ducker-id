@@ -90,7 +90,6 @@ const UserSchema = new Schema<UserDocument>(
   }
 );
 
-UserSchema.index({ authId: 1 });
 UserSchema.index({ phone: 1 });
 UserSchema.index(
   { email: 1 },

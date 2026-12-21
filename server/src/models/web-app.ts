@@ -83,8 +83,7 @@ const WebAppSchema = new Schema<WebAppDocument>(
       maxlength: [
         WEB_APP_CONFIG.CLIENT_ID_MAX_LENGTH,
         `Client ID must not exceed ${WEB_APP_CONFIG.CLIENT_ID_MAX_LENGTH} characters`
-      ],
-      unique: true
+      ]
     },
     clientSecretHash: {
       type: String,
