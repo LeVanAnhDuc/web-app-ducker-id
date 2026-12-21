@@ -9,10 +9,10 @@ import pluginNext from "@next/eslint-plugin-next";
 import pluginTs from "@typescript-eslint/eslint-plugin";
 import parserTs from "@typescript-eslint/parser";
 import pluginPrettier from "eslint-plugin-prettier";
-import pluginImport from "eslint-plugin-import";
 import pluginUnusedImports from "eslint-plugin-unused-imports";
-import pluginJsxA11y from "eslint-plugin-jsx-a11y";
 import pluginPromise from "eslint-plugin-promise";
+import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
+import nextTypescript from "eslint-config-next/typescript";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -23,12 +23,12 @@ const compat = new FlatCompat({
 });
 
 const eslintConfig = [
+  // eslint-config-next 16 ships flat configs only: FlatCompat can no longer
+  // load "next", "next/core-web-vitals" or "next/typescript".
+  ...nextCoreWebVitals,
+  ...nextTypescript,
   ...compat.extends(
-    "next",
-    "next/core-web-vitals",
-    "next/typescript",
     "eslint:recommended",
-    "plugin:@typescript-eslint/recommended",
     "plugin:react/recommended",
     "prettier"
   ),
@@ -49,15 +49,13 @@ const eslintConfig = [
         ...globals.node
       }
     },
+    // @typescript-eslint, react-hooks, @next/next, import and jsx-a11y are
+    // registered by the eslint-config-next configs above: a second instance
+    // here would be a "Cannot redefine plugin" error.
     plugins: {
-      "@typescript-eslint": pluginTs,
       react: pluginReact,
-      "react-hooks": pluginReactHooks,
-      "@next/next": pluginNext,
       prettier: pluginPrettier,
-      import: pluginImport,
       "unused-imports": pluginUnusedImports,
-      "jsx-a11y": pluginJsxA11y,
       promise: pluginPromise
     },
     rules: {
@@ -66,6 +64,12 @@ const eslintConfig = [
       ...pluginReact.configs.recommended.rules,
       ...pluginReactHooks.configs.recommended.rules,
       ...pluginNext.configs.recommended.rules,
+      // eslint-config-next 16 brings eslint-plugin-react-hooks 7, whose
+      // recommended set adds React Compiler rules. They flag 14 existing
+      // components; fixing them is its own change, not part of the upgrade.
+      "react-hooks/purity": "off",
+      "react-hooks/refs": "off",
+      "react-hooks/set-state-in-effect": "off",
       // Cấu hình không bắt lỗi type globals
       "no-undef": "off",
       "@typescript-eslint/no-unused-vars": "error",

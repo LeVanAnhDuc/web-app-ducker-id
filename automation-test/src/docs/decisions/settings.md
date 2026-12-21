@@ -14,7 +14,7 @@
   `client/src/components/UserMenu/**` (UtilityMenuItems render cả cho guest), `client/src/components/FormatTime`,
   `client/src/utils/index.ts` (`formatDateTime`, `INVALID_DATE_DISPLAY`), `client/src/components/NotificationItem`,
   `client/src/dataSources/{LoginHistory,AdminUsers,MyContacts,ContactAdmin}`, `client/src/i18n/{config,routing}.ts`,
-  `client/src/middleware.ts`, `client/src/app/[locale]/layout.tsx` (`hasLocale` → `notFound()`). Không có route server
+  `client/src/proxy.ts`, `client/src/app/[locale]/layout.tsx` (`hasLocale` → `notFound()`). Không có route server
   nào thuộc module này.
 - Chuyển từ `docs/specs/locale-time-format/e2e.md` (TC-SETTINGS-001 … -016) và `docs/specs/remove-team-feature/e2e.md`
   (TC-SETTINGS-010 … -013).

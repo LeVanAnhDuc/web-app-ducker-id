@@ -6,7 +6,7 @@ test.use({ role: "guest" });
 // page, in both locales (REQ-AUTHZ-01).
 // Test cases: test-cases/authz.md (TC-AUTHZ-006, TC-AUTHZ-013).
 //
-// AuthGuardLayout / SessionGate own this redirect (src/middleware.ts only
+// AuthGuardLayout / SessionGate own this redirect (src/proxy.ts only
 // routes locales), so it happens client-side after the session bootstrap
 // fails — the assertion waits for the URL, not for a server 30x.
 
