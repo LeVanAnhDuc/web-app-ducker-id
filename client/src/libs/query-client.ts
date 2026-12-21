@@ -31,7 +31,7 @@ const getErrorMessage = (error: Error): string => {
   return "An unknown error occurred.";
 };
 
-const queryErrorHandler = (error: Error): void => {
+export const queryErrorHandler = (error: Error): void => {
   if (isCancel(error)) return;
 
   if (isAxiosError<ErrorResponsePattern>(error)) {
@@ -61,12 +61,15 @@ const queryErrorHandler = (error: Error): void => {
 };
 
 const queryClient = new QueryClient({
+  // A query or mutation that shows its own, more specific error opts out with
+  // `meta: { skipGlobalErrorToast: true }` so the user does not get two.
   queryCache: new QueryCache({
-    onError: queryErrorHandler
+    onError: (error, query) => {
+      if (query.meta?.skipGlobalErrorToast) return;
+      queryErrorHandler(error);
+    }
   }),
   mutationCache: new MutationCache({
-    // A mutation that shows its own, more specific error opts out with
-    // `meta: { skipGlobalErrorToast: true }` so the user does not get two.
     onError: (error, _variables, _context, mutation) => {
       if (mutation.meta?.skipGlobalErrorToast) return;
       queryErrorHandler(error);

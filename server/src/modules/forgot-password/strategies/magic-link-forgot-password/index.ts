@@ -9,10 +9,10 @@ import type {
 } from "../../dtos";
 import type { EmailDispatcher } from "@/services/email/email.dispatcher";
 import type { MagicLinkForgotPasswordRepository } from "../../repositories/magic-link-forgot-password.repository";
-import type { ResetTokenRepository } from "../../repositories/reset-token.repository";
 import type {
   MagicLinkCooldownGuard,
   MagicLinkResendLimitGuard,
+  MagicLinkValidGuard,
   AuthExistsGuard
 } from "../../guards";
 import type { ForgotPasswordAuditService } from "../../services/forgot-password-audit";
@@ -24,11 +24,11 @@ import { verifyLink } from "./verify-link";
 export class MagicLinkForgotPasswordStrategy {
   constructor(
     private readonly magicLinkRepo: MagicLinkForgotPasswordRepository,
-    private readonly resetTokenRepo: ResetTokenRepository,
     private readonly emailDispatcher: EmailDispatcher,
     private readonly cooldownGuard: MagicLinkCooldownGuard,
     private readonly resendLimitGuard: MagicLinkResendLimitGuard,
     private readonly authExistsGuard: AuthExistsGuard,
+    private readonly magicLinkValidGuard: MagicLinkValidGuard,
     private readonly audit: ForgotPasswordAuditService
   ) {}
 
@@ -54,8 +54,7 @@ export class MagicLinkForgotPasswordStrategy {
   ): Promise<VerifyMagicLinkResponseDto> {
     return verifyLink(
       {
-        magicLinkRepo: this.magicLinkRepo,
-        resetTokenRepo: this.resetTokenRepo,
+        magicLinkValidGuard: this.magicLinkValidGuard,
         authExistsGuard: this.authExistsGuard,
         audit: this.audit
       },

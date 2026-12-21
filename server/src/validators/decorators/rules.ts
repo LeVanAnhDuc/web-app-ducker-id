@@ -187,12 +187,16 @@ export const IsDateOfBirthNotTooOld = (
 // a body key of that name, and the root context reports it as field "".
 const BODY_PROPERTY = "__body";
 
-export const IsNotEmptyBody =
-  (options?: ValidationOptions): ClassDecorator =>
+const bodyRule =
+  (
+    name: string,
+    validate: (body: Record<string, unknown>) => boolean,
+    options?: ValidationOptions
+  ): ClassDecorator =>
   (target) => {
     Exclude()(target.prototype as object, BODY_PROPERTY);
     registerDecorator({
-      name: "isNotEmptyBody",
+      name,
       target,
       propertyName: BODY_PROPERTY,
       options: {
@@ -201,9 +205,28 @@ export const IsNotEmptyBody =
       },
       validator: {
         validate: (_value: unknown, args: ValidationArguments) =>
-          Object.entries(args.object).some(
-            ([key, value]) => key !== BODY_PROPERTY && value !== undefined
-          )
+          validate(args.object as Record<string, unknown>)
       }
     });
   };
+
+export const IsNotEmptyBody = (options?: ValidationOptions): ClassDecorator =>
+  bodyRule(
+    "isNotEmptyBody",
+    (body) =>
+      Object.entries(body).some(
+        ([key, value]) => key !== BODY_PROPERTY && value !== undefined
+      ),
+    options
+  );
+
+/** Exactly one of `keys` is present; `null` counts as missing. */
+export const HasExactlyOne = (
+  keys: readonly string[],
+  options?: ValidationOptions
+): ClassDecorator =>
+  bodyRule(
+    "hasExactlyOne",
+    (body) => keys.filter((key) => body[key] != null).length === 1,
+    options
+  );

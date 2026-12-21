@@ -569,9 +569,7 @@ Bối cảnh, nguồn và dữ liệu test: ../docs/decisions/password.md
 - **Requirement:** REQ-PASSWORD-02
 - **Layer:** e2e · **Priority:** P0 · **Tags:** @smoke · **Vai trò:** guest
 - **Kỹ thuật:** chuyển trạng thái (lựa chọn → kiểm email → link → mật khẩu mới → login)
-- **Tiền điều kiện:** một tài khoản dùng một lần; token của link được cài sau lần gửi thật;
-  các lần gọi verify lặp lại được trả bằng response đầu tiên (hành vi mount một
-  lần — xem TC-PASSWORD-063)
+- **Tiền điều kiện:** một tài khoản dùng một lần; token của link được cài sau lần gửi thật
 - **Bước:**
   1. Chọn "Send Magic Link"; mở `/forgot-password/reset?…&method=magic-link`.
   2. Nhập mật khẩu mới hai lần; "Reset password".
@@ -598,7 +596,8 @@ Bối cảnh, nguồn và dữ liệu test: ../docs/decisions/password.md
 - **Tiền điều kiện:** một tài khoản dùng một lần, một token server chưa từng cấp
 - **Bước:**
   1. Mở URL reset với `method=magic-link`.
-- **Mong đợi:** "This link is invalid or has expired. Please request a new one."; không có nút reset.
+- **Mong đợi:** "This link is invalid or has expired. Please request a new one."; không có nút reset; "Request a new
+  link" đưa về `/forgot-password?email=…`.
 - **Automated:** `tests/e2e/password/forgot-password.e2e.ts`
 
 ### TC-PASSWORD-058 — Recovery screens in Vietnamese
@@ -659,16 +658,28 @@ Bối cảnh, nguồn và dữ liệu test: ../docs/decisions/password.md
   các prop aria.
 - **Automated:** `tests/e2e/password/forgot-password.e2e.ts`
 
-### TC-PASSWORD-063 — Opening a magic link verifies it once
+### TC-PASSWORD-063 — Reopening a magic link still opens the form
 
 - **Requirement:** REQ-PASSWORD-02
 - **Layer:** e2e · **Priority:** P1 · **Vai trò:** guest
-- **Kỹ thuật:** đoán lỗi (Error Guessing — mount effect không idempotent)
+- **Kỹ thuật:** chuyển trạng thái (cùng link mở lại), đoán lỗi (Error Guessing — mount effect chạy hai lần)
 - **Tiền điều kiện:** một tài khoản dùng một lần có token link đã cài
 - **Bước:**
-  1. Mở URL reset; đếm số request `magic-link/verify`.
-- **Mong đợi:** đúng một. BUG-PASSWORD-03 (đã sửa 2026-10-15) — verify từng chạy trong một mount effect không có guard;
-  dưới StrictMode của bản build dev nó chạy hai lần.
+  1. Mở URL reset với `method=magic-link`; reload trang.
+- **Mong đợi:** cả hai lần form mở khoá, không có thông báo link hết hạn. Verify chỉ kiểm tra link nên gọi lặp không
+  hại gì. BUG-PASSWORD-03 (verify hai lần dưới StrictMode) và BUG-PASSWORD-06 (treo ở "Verifying...") đã sửa.
+- **Automated:** `tests/e2e/password/forgot-password.e2e.ts`
+
+### TC-PASSWORD-093 — A link that could not be checked offers Try again
+
+- **Requirement:** REQ-PASSWORD-02
+- **Layer:** e2e · **Priority:** P2 · **Vai trò:** guest
+- **Kỹ thuật:** đoán lỗi (Error Guessing — mạng / server lỗi lúc kiểm tra link)
+- **Tiền điều kiện:** một tài khoản dùng một lần có token link đã cài; lần verify đầu được mock trả 503
+- **Bước:**
+  1. Mở URL reset với `method=magic-link`; bấm "Try again".
+- **Mong đợi:** "We couldn't check this link. Check your connection and try again."; sau "Try again" form mở khoá
+  (link chưa bị tiêu nên kiểm lại an toàn).
 - **Automated:** `tests/e2e/password/forgot-password.e2e.ts`
 
 ### TC-PASSWORD-087 — A signed-in user is kept out of the recovery pages
@@ -819,16 +830,16 @@ Bối cảnh, nguồn và dữ liệu test: ../docs/decisions/password.md
 - **Mong đợi:** cùng body 200 như TC-PASSWORD-070; không có mã nào được lưu.
 - **Automated:** `tests/api/password/forgot-password.api.ts`
 
-### TC-PASSWORD-080 — Magic link → reset token → new password; the link works once
+### TC-PASSWORD-080 — Magic link → new password; verify can repeat and the link works once
 
 - **Requirement:** REQ-PASSWORD-02
 - **Layer:** api · **Priority:** P0 · **Tags:** @smoke · **Vai trò:** guest
-- **Kỹ thuật:** chuyển trạng thái (hợp lệ, rồi dùng lại không hợp lệ)
+- **Kỹ thuật:** chuyển trạng thái (hợp lệ, kiểm lặp, dùng, rồi dùng lại không hợp lệ)
 - **Tiền điều kiện:** một tài khoản dùng một lần; token của link đã cài
 - **Bước:**
-  1. Gửi; verify token; verify lại; reset bằng reset token.
-- **Mong đợi:** gửi 200 `{ expiresIn: 900, cooldown: 60 }`; verify lần đầu 200
-  kèm reset token; lần hai 401 `FORGOT_PASSWORD_MAGIC_LINK_INVALID`; reset 200, mật khẩu mới đăng nhập được.
+  1. Gửi; verify token hai lần; reset với `magicLinkToken`; verify lại; reset lại.
+- **Mong đợi:** gửi 200 `{ expiresIn: 900, cooldown: 60 }`; cả hai lần verify 200 `{ success: true }` (không cấp token);
+  reset 200, mật khẩu mới đăng nhập được; sau reset verify và reset đều 401 `FORGOT_PASSWORD_MAGIC_LINK_INVALID`.
 - **Automated:** `tests/api/password/forgot-password.api.ts`
 
 ### TC-PASSWORD-081 — Wrong or malformed link tokens and the link cooldown
@@ -840,6 +851,29 @@ Bối cảnh, nguồn và dữ liệu test: ../docs/decisions/password.md
 - **Bước:**
   1. Verify một token 128-hex sai, một token 126 ký tự; gửi lại.
 - **Mong đợi:** 401 `FORGOT_PASSWORD_MAGIC_LINK_INVALID`; 400; 400 `FORGOT_PASSWORD_MAGIC_LINK_COOLDOWN`.
+- **Automated:** `tests/api/password/forgot-password.api.ts`
+
+### TC-PASSWORD-091 — Reset takes exactly one credential
+
+- **Requirement:** REQ-PASSWORD-02
+- **Layer:** api · **Priority:** P2 · **Vai trò:** guest
+- **Kỹ thuật:** phân vùng tương đương (không token, cả hai token)
+- **Tiền điều kiện:** không cần
+- **Bước:**
+  1. Reset chỉ với `email` + `newPassword`; reset với cả `resetToken` lẫn `magicLinkToken`.
+- **Mong đợi:** mỗi request 400 `VALIDATION_ERROR` với lỗi `{ field: "", reason: "hasExactlyOne" }`.
+- **Automated:** `tests/api/password/forgot-password.api.ts`
+
+### TC-PASSWORD-092 — A magic link for an unknown email answers like a wrong token
+
+- **Requirement:** REQ-PASSWORD-02
+- **Layer:** api · **Priority:** P1 · **Vai trò:** guest
+- **Kỹ thuật:** bảo mật (dò tài khoản), phân vùng tương đương (email có / không có tài khoản)
+- **Tiền điều kiện:** một tài khoản dùng một lần; một email chưa đăng ký
+- **Bước:**
+  1. Verify một token 128-hex sai cho tài khoản thật, rồi cho email chưa đăng ký.
+- **Mong đợi:** cả hai 401 `FORGOT_PASSWORD_MAGIC_LINK_INVALID`, cùng message — verify không tiết lộ tài khoản có tồn
+  tại hay không (khác OTP, xem decisions Q8 / Q13).
 - **Automated:** `tests/api/password/forgot-password.api.ts`
 
 ### TC-PASSWORD-082 — Sending a magic link does not reveal whether the account exists

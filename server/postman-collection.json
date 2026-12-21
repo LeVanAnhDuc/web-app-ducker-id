@@ -3574,13 +3574,9 @@
                       "pm.test(\"Status is 200\", function () {",
                       "    pm.expect(pm.response.code).to.be.oneOf([200]);",
                       "});",
-                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
-                      "    const body = pm.response.json();",
-                      "    const d = body.data !== undefined ? body.data : body;",
-                      "    const list = Array.isArray(d) ? d : (d && (d.items || d.categories || d.apps)) || [];",
-                      "    const value = d && d.resetToken;",
-                      "    if (value) pm.collectionVariables.set(\"forgotPasswordResetToken\", value);",
-                      "}"
+                      "pm.test(\"Read-only: answers { success: true }, no reset token\", function () {",
+                      "    pm.expect(pm.response.json().data).to.eql({ success: true });",
+                      "});"
                     ]
                   }
                 }
@@ -3661,6 +3657,53 @@
                   }
                 },
                 "description": "⚠️ Changes the password of `forgotPasswordEmail` (default user2@test.com, not the shared user@test.com)."
+              },
+              "response": []
+            },
+            {
+              "name": "Reset Password by Magic Link [manual: forgotPasswordMagicLinkToken]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", function () {",
+                      "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/{{apiVersion}}/auth/forgot-password/reset",
+                  "host": ["{{baseUrl}}"],
+                  "path": [
+                    "api",
+                    "{{apiVersion}}",
+                    "auth",
+                    "forgot-password",
+                    "reset"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{forgotPasswordEmail}}\",\n  \"magicLinkToken\": \"{{forgotPasswordMagicLinkToken}}\",\n  \"newPassword\": \"{{forgotPasswordNewPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Magic-link flow: send the link's own token — verify does not issue a reset token. Send `resetToken` or `magicLinkToken`, never both (400). ⚠️ Changes the password of `forgotPasswordEmail` (default user2@test.com, not the shared user@test.com)."
               },
               "response": []
             }

@@ -4,8 +4,9 @@ import { BasePage } from "../base.page";
 
 // New-password step of recovery — /forgot-password/reset?email=…&token=…,
 // client/src/views/ForgotPasswords/ForgotPasswordReset. With
-// `method=magic-link` the token is a link token the page verifies on load
-// (and swaps for a reset token); otherwise it is already a reset token.
+// `method=magic-link` the token is the link's own token: the page checks it on
+// load (read-only) and sends it with the new password; otherwise it is a reset
+// token from OTP verification.
 export class ForgotPasswordResetPage extends BasePage {
   constructor(
     page: Page,
@@ -55,6 +56,20 @@ export class ForgotPasswordResetPage extends BasePage {
   resetButton(): Locator {
     return this.page.getByRole("button", {
       name: this.t.forgotPasswordReset.form.button.reset
+    });
+  }
+
+  /** "Request a new link", shown when the link is invalid or spent. */
+  requestNewLinkLink(): Locator {
+    return this.page.getByRole("link", {
+      name: this.t.forgotPasswordReset.form.button.requestNewLink
+    });
+  }
+
+  /** "Try again", shown when the link could not be checked. */
+  tryAgainButton(): Locator {
+    return this.page.getByRole("button", {
+      name: this.t.forgotPasswordReset.form.button.tryAgain
     });
   }
 

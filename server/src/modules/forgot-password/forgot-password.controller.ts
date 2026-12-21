@@ -83,9 +83,9 @@ export class ForgotPasswordController {
 
   @Post("/magic-link/verify")
   @OpenAPI({
-    summary: "Verify magic link and get reset token",
+    summary: "Check that a magic link is still valid",
     description:
-      "On success returns a one-time `resetToken`, valid for 10 minutes, for /auth/forgot-password/reset. 401 for an invalid or expired link."
+      "Read-only: confirms the link without spending it, so the reset page may call it on every load and repeat calls answer the same. Pass the link's token to /auth/forgot-password/reset as `magicLinkToken`. 401 `FORGOT_PASSWORD_MAGIC_LINK_INVALID` for a wrong, expired or used link, whether or not the email has an account."
   })
   @ApiErrors(401)
   @RateLimit("forgotPasswordMagicLinkByIp")
@@ -102,9 +102,9 @@ export class ForgotPasswordController {
 
   @Post("/reset")
   @OpenAPI({
-    summary: "Reset password with reset token",
+    summary: "Reset password",
     description:
-      "Sets a new password with the `resetToken` from OTP or magic-link verification. The token is one-time; existing sessions are refused on their next token refresh. 401 for an invalid or expired token."
+      "Sets a new password with exactly one credential: the `resetToken` from OTP verification, or the magic link's own token as `magicLinkToken` (400 for both or neither). Success spends both the reset token and the magic link; existing sessions are refused on their next token refresh. 401 `FORGOT_PASSWORD_INVALID_RESET_TOKEN` or `FORGOT_PASSWORD_MAGIC_LINK_INVALID` for an invalid or expired credential."
   })
   @ApiErrors(401)
   @RateLimit("forgotPasswordResetByIp")

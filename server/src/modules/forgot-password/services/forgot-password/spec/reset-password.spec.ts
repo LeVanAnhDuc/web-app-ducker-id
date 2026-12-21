@@ -4,11 +4,16 @@ jest.mock("@/utils/crypto/bcrypt");
 import type { AuthenticationService } from "@/modules/authentication/authentication.service";
 import type { ResetPasswordBodyDto } from "../../../dtos/requests";
 import type { ResetTokenRepository } from "../../../repositories/reset-token.repository";
+import type { MagicLinkForgotPasswordRepository } from "../../../repositories/magic-link-forgot-password.repository";
 // common
 import { UnauthorizedError } from "@/exceptions";
 // others
 import { hashValue } from "@/utils/crypto/bcrypt";
-import { AuthExistsGuard, ResetTokenValidGuard } from "../../../guards";
+import {
+  AuthExistsGuard,
+  MagicLinkValidGuard,
+  ResetTokenValidGuard
+} from "../../../guards";
 import { ForgotPasswordAuditService } from "../../forgot-password-audit";
 import { buildUserWithAuth } from "@test/factories/user-with-auth.factory";
 import { createLoginHistoryServiceMock } from "@test/mocks/login-history-service.mock";
@@ -38,6 +43,11 @@ const setup = () => {
     clear: jest.fn().mockResolvedValue(undefined)
   } as unknown as jest.Mocked<ResetTokenRepository>;
 
+  const magicLinkRepo = {
+    verifyToken: jest.fn().mockResolvedValue(true),
+    cleanupAll: jest.fn().mockResolvedValue(undefined)
+  } as unknown as jest.Mocked<MagicLinkForgotPasswordRepository>;
+
   const userService = {
     findByEmailWithAuth: jest.fn().mockResolvedValue(
       buildUserWithAuth({
@@ -52,15 +62,18 @@ const setup = () => {
   return {
     authService,
     resetTokenRepo,
+    magicLinkRepo,
     userService,
     historyService,
     service: new ForgotPasswordService(
       authService,
       resetTokenRepo,
+      magicLinkRepo,
       {} as never,
       {} as never,
       new AuthExistsGuard(userService as never),
       new ResetTokenValidGuard(resetTokenRepo),
+      new MagicLinkValidGuard(magicLinkRepo),
       new ForgotPasswordAuditService(historyService)
     )
   };
@@ -82,12 +95,14 @@ describe("ForgotPasswordService.resetPassword", () => {
     expect(result).toEqual({ success: true });
   });
 
-  it("burns the reset token so it cannot be replayed", async () => {
-    const { service, resetTokenRepo } = setup();
+  it("burns the reset token and any magic link so neither can be replayed", async () => {
+    const { service, resetTokenRepo, magicLinkRepo } = setup();
 
     await service.resetPassword(body());
 
     expect(resetTokenRepo.clear).toHaveBeenCalledWith(EMAIL);
+    expect(magicLinkRepo.cleanupAll).toHaveBeenCalledWith(EMAIL);
+    expect(magicLinkRepo.verifyToken).not.toHaveBeenCalled();
   });
 
   it("records the reset in login history", async () => {
@@ -129,5 +144,46 @@ describe("ForgotPasswordService.resetPassword", () => {
       UnauthorizedError
     );
     expect(authService.updatePassword).not.toHaveBeenCalled();
+  });
+
+  describe("with the magic link's own token", () => {
+    const linkBody = () =>
+      body({ resetToken: undefined, magicLinkToken: "a-link-token" });
+
+    it("checks the link, not a reset token, and stores the new password", async () => {
+      const { service, magicLinkRepo, resetTokenRepo, authService } = setup();
+
+      await service.resetPassword(linkBody());
+
+      expect(magicLinkRepo.verifyToken).toHaveBeenCalledWith(
+        EMAIL,
+        "a-link-token"
+      );
+      expect(resetTokenRepo.verify).not.toHaveBeenCalled();
+      expect(authService.updatePassword).toHaveBeenCalledWith(
+        AUTH_ID,
+        "hashed-new-password"
+      );
+    });
+
+    it("spends the link and any reset token", async () => {
+      const { service, magicLinkRepo, resetTokenRepo } = setup();
+
+      await service.resetPassword(linkBody());
+
+      expect(magicLinkRepo.cleanupAll).toHaveBeenCalledWith(EMAIL);
+      expect(resetTokenRepo.clear).toHaveBeenCalledWith(EMAIL);
+    });
+
+    it("rejects a dead link without touching the password", async () => {
+      const { service, magicLinkRepo, authService } = setup();
+      magicLinkRepo.verifyToken.mockResolvedValue(false);
+
+      await expect(service.resetPassword(linkBody())).rejects.toMatchObject({
+        code: "FORGOT_PASSWORD_MAGIC_LINK_INVALID"
+      });
+      expect(authService.updatePassword).not.toHaveBeenCalled();
+      expect(magicLinkRepo.cleanupAll).not.toHaveBeenCalled();
+    });
   });
 });

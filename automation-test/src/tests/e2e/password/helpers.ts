@@ -182,28 +182,21 @@ export function afterNextPaint(page: Page): Promise<void> {
 
 // ── forgot password ────────────────────────────────────────────────────────
 
-/** Lets the first magic-link verify through and replays its answer for repeats. */
-export async function answerRepeatVerifyWithFirst(page: Page): Promise<void> {
-  let first: Promise<{ status: number; body: string }> | null = null;
+/**
+ * Answers the first magic-link verify with a 503, as a dropped server would,
+ * and lets every later one through — the check is read-only, so a retry is safe.
+ */
+export async function failFirstMagicLinkVerify(page: Page): Promise<void> {
+  let failed = false;
   await page.route("**/forgot-password/magic-link/verify", async (route) => {
-    if (!first) {
-      first = route.fetch().then(async (r) => ({
-        status: r.status(),
-        body: await r.text()
-      }));
-    }
-    const { status, body } = await first;
-    await route.fulfill({ status, contentType: "application/json", body });
+    if (failed) return route.continue();
+    failed = true;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "SERVICE_UNAVAILABLE", message: "down" })
+    });
   });
-}
-
-/** Counts the magic-link verify requests the page fires. */
-export function countMagicLinkVerifies(page: Page): { readonly count: number } {
-  const counter = { count: 0 };
-  page.on("request", (r) => {
-    if (r.url().includes("/magic-link/verify")) counter.count += 1;
-  });
-  return counter;
 }
 
 /** Counts the POST /forgot-password/reset requests the page fires. */
