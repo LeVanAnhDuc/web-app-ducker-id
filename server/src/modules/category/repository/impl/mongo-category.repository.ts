@@ -120,7 +120,7 @@ export class MongoCategoryRepository implements CategoryRepository {
       return await WebAppCategoryModel.findByIdAndUpdate(
         id,
         { $set: data },
-        { new: true, runValidators: true }
+        { returnDocument: "after", runValidators: true }
       )
         .lean<WebAppCategoryDocument>()
         .exec();

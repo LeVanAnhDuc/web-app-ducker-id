@@ -1,7 +1,7 @@
 // libs
 import { Types } from "mongoose";
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type {
   CreateLoginHistoryData,
   LoginHistoryDocument,
@@ -204,8 +204,8 @@ export class MongoLoginHistoryRepository implements LoginHistoryRepository {
 
   private toMongoFilter(
     filter: LoginHistoryFilter
-  ): FilterQuery<LoginHistoryDocument> {
-    const mongo: FilterQuery<LoginHistoryDocument> = {};
+  ): QueryFilter<LoginHistoryDocument> {
+    const mongo: QueryFilter<LoginHistoryDocument> = {};
 
     if (filter.userId) mongo.userId = new Types.ObjectId(filter.userId);
     if (filter.status) mongo.status = filter.status;

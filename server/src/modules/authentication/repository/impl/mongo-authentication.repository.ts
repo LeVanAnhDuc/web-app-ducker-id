@@ -56,7 +56,7 @@ export class MongoAuthenticationRepository implements AuthenticationRepository {
         mustChangePassword: false,
         $inc: { tokenVersion: 1 }
       },
-      { new: true }
+      { returnDocument: "after" }
     )
       .lean<AuthenticationDocument>()
       .exec();

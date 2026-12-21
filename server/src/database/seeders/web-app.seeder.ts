@@ -64,12 +64,12 @@ export const seedWebApps = async (): Promise<void> => {
       homeUrl: app.homeUrl,
       clientId: app.clientId,
       clientSecretHash: app.clientSecret ? hashValue(app.clientSecret) : null,
-      redirectUris: app.redirectUris,
+      redirectUris: [...app.redirectUris],
       grantTypes: app.grantTypes,
       responseTypes: app.responseTypes,
       scopes: app.scopes,
       tokenEndpointAuthMethod: app.tokenEndpointAuthMethod,
-      requiredRoles: app.requiredRoles,
+      requiredRoles: [...app.requiredRoles],
       status: app.status,
       sortOrder: app.sortOrder
     });

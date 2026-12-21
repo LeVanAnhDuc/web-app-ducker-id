@@ -1,7 +1,8 @@
 // libs
 import { Types } from "mongoose";
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
+import type { AuthenticationRole } from "@/modules/authentication/types";
 import type { WebAppDocument } from "@/modules/web-app/types";
 import type {
   AccessScope,
@@ -47,13 +48,18 @@ export const canAccessApp = (
  */
 export const buildAccessFilter = (
   scope: AccessScope
-): FilterQuery<WebAppDocument>[] => {
-  const clauses: FilterQuery<WebAppDocument>[] = [];
+): QueryFilter<WebAppDocument>[] => {
+  const clauses: QueryFilter<WebAppDocument>[] = [];
 
   if (scope.role !== AUTHENTICATION_ROLES.ADMIN) {
-    const allowed: FilterQuery<WebAppDocument>[] = [
+    const allowed: QueryFilter<WebAppDocument>[] = [
       { requiredRoles: { $size: 0 } },
-      { requiredRoles: scope.role ?? AUTHENTICATION_ROLES.USER }
+      // The role comes from our own access token, which carries the user's
+      // AuthenticationRole as a plain string claim.
+      {
+        requiredRoles: (scope.role ??
+          AUTHENTICATION_ROLES.USER) as AuthenticationRole
+      }
     ];
     if (scope.allowIds.length > 0) {
       allowed.push({ _id: { $in: toObjectIds(scope.allowIds) } });

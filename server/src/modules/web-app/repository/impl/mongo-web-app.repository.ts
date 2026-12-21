@@ -1,7 +1,7 @@
 // libs
 import { Types } from "mongoose";
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type {
   WebAppDocument,
   WebAppCreateInput,
@@ -34,7 +34,7 @@ const onlyCategory = (categoryId: string) => ({
 @Repository()
 export class MongoWebAppRepository implements WebAppRepository {
   async findAccessRules(ids?: string[]): Promise<AppAccessRule[]> {
-    const filter: FilterQuery<WebAppDocument> = ids
+    const filter: QueryFilter<WebAppDocument> = ids
       ? { _id: { $in: ids.map((id) => new Types.ObjectId(id)) } }
       : {};
     return WebAppModel.find(filter)
@@ -44,7 +44,7 @@ export class MongoWebAppRepository implements WebAppRepository {
   }
 
   async findAll(
-    filter: FilterQuery<WebAppDocument>
+    filter: QueryFilter<WebAppDocument>
   ): Promise<WebAppDocument[]> {
     return WebAppModel.find(filter)
       .sort({ sortOrder: 1, displayName: 1 })
@@ -53,7 +53,7 @@ export class MongoWebAppRepository implements WebAppRepository {
   }
 
   async findActivePaginated(
-    filter: FilterQuery<WebAppDocument>,
+    filter: QueryFilter<WebAppDocument>,
     { skip, limit }: { skip: number; limit: number }
   ): Promise<WebAppWithCategories[]> {
     return WebAppModel.find(filter)
@@ -89,7 +89,7 @@ export class MongoWebAppRepository implements WebAppRepository {
       .exec();
   }
 
-  async countActive(filter: FilterQuery<WebAppDocument>): Promise<number> {
+  async countActive(filter: QueryFilter<WebAppDocument>): Promise<number> {
     return WebAppModel.countDocuments(filter).exec();
   }
 
@@ -143,7 +143,7 @@ export class MongoWebAppRepository implements WebAppRepository {
   ): Promise<WebAppDocument | null> {
     try {
       return await WebAppModel.findByIdAndUpdate(id, data, {
-        new: true,
+        returnDocument: "after",
         runValidators: true
       })
         .lean<WebAppDocument>()

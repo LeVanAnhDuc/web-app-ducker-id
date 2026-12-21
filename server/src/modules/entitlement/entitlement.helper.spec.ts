@@ -10,6 +10,12 @@ import {
 const APP_ID = "64b2f0c2f1a2b3c4d5e6f7b1";
 const OTHER_ID = "64b2f0c2f1a2b3c4d5e6f7b2";
 
+/** The ids of one `_id: { $in | $nin }` clause, as strings. */
+const idsIn = (clause: object, operator: "$in" | "$nin"): string[] =>
+  ((clause as { _id: Record<string, unknown[]> })._id[operator] ?? []).map(
+    String
+  );
+
 const app = (requiredRoles: string[]) => ({
   _id: { toString: () => APP_ID },
   requiredRoles
@@ -76,7 +82,7 @@ describe("buildAccessFilter", () => {
     });
 
     expect(rest).toHaveLength(0);
-    expect(clause._id.$nin.map(String)).toEqual([APP_ID]);
+    expect(idsIn(clause, "$nin")).toEqual([APP_ID]);
   });
 
   it("matches the role default or an allow override, minus deny overrides, for a user", () => {
@@ -93,8 +99,8 @@ describe("buildAccessFilter", () => {
       { requiredRoles: "user" },
       { _id: { $in: [expect.anything()] } }
     ]);
-    expect(roleClause.$or[2]._id.$in.map(String)).toEqual([OTHER_ID]);
-    expect(denyClause._id.$nin.map(String)).toEqual([APP_ID]);
+    expect(idsIn(roleClause.$or![2], "$in")).toEqual([OTHER_ID]);
+    expect(idsIn(denyClause, "$nin")).toEqual([APP_ID]);
   });
 
   it("falls back to the user role and drops empty id lists", () => {

@@ -150,10 +150,10 @@ export interface LoginStatsAggregationResult {
 
 export interface LoginHistoryFilter {
   userId?: string;
-  status?: string;
-  method?: string;
-  deviceType?: string;
-  clientType?: string;
+  status?: LoginStatus;
+  method?: LoginMethod;
+  deviceType?: DeviceType;
+  clientType?: ClientType;
   country?: string;
   city?: string;
   os?: string;

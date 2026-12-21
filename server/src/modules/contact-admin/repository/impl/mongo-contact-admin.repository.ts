@@ -1,7 +1,7 @@
 // libs
 import { Types } from "mongoose";
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type { ContactDocument, ContactStatus } from "../../types";
 import type {
   ContactRepository,
@@ -24,7 +24,7 @@ export class MongoContactRepository implements ContactRepository {
   }
 
   async findAll(
-    filter: FilterQuery<ContactDocument>,
+    filter: QueryFilter<ContactDocument>,
     options: PaginationOptions
   ): Promise<{ data: ContactDocument[]; total: number }> {
     const [data, total] = await Promise.all([
@@ -51,7 +51,7 @@ export class MongoContactRepository implements ContactRepository {
     return ContactModel.findByIdAndUpdate(
       id,
       { $set: { status } },
-      { new: true }
+      { returnDocument: "after" }
     )
       .lean<ContactDocument>()
       .exec();
@@ -59,10 +59,10 @@ export class MongoContactRepository implements ContactRepository {
 
   async findByUser(
     userId: string,
-    filter: FilterQuery<ContactDocument>,
+    filter: QueryFilter<ContactDocument>,
     options: PaginationOptions
   ): Promise<{ data: ContactDocument[]; total: number }> {
-    const scopedFilter: FilterQuery<ContactDocument> = {
+    const scopedFilter: QueryFilter<ContactDocument> = {
       ...filter,
       userId: new Types.ObjectId(userId)
     };

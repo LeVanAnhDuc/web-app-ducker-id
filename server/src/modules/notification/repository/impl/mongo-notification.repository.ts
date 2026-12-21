@@ -1,7 +1,7 @@
 // libs
 import { Types } from "mongoose";
 // types
-import type { FilterQuery } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import type {
   NotificationDocument,
   NotificationFilter
@@ -47,7 +47,7 @@ export class MongoNotificationRepository implements NotificationRepository {
     const doc = await NotificationModel.findOneAndUpdate(
       { _id: new Types.ObjectId(id), userId: new Types.ObjectId(userId) },
       { $set: { isRead: true, readAt: new Date() } },
-      { new: true }
+      { returnDocument: "after" }
     )
       .lean()
       .exec();
@@ -66,8 +66,8 @@ export class MongoNotificationRepository implements NotificationRepository {
 
   private toMongoFilter(
     filter: NotificationFilter
-  ): FilterQuery<NotificationDocument> {
-    const mongo: FilterQuery<NotificationDocument> = {
+  ): QueryFilter<NotificationDocument> {
+    const mongo: QueryFilter<NotificationDocument> = {
       userId: new Types.ObjectId(filter.userId)
     };
 
