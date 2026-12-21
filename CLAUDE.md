@@ -16,7 +16,6 @@ Ducker ID (Identity Management System) is the sign-in gateway and app launcher p
 > Renaming the fixture and its assertions is one atomic change that has to be verified by
 > running e2e — which needs MongoDB plus a running client and server, so it was not attempted
 > blind. Dated specs under `docs/specs/` keep `IDMS` as historical record.
-> The OpenAPI document also still calls itself `AppStore Web API` (`server/src/libs/swagger/openapi.ts`).
 
 The OIDC core is implemented — `/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, discovery and JWKS, with Authorization Code + PKCE. Missing from MVP-1: consent screen, `/oauth/introspect`, `/oauth/revoke`, refresh-token grant and back-channel logout. See `docs/project-goals.md` and `docs/unfinished-features.md`.
 

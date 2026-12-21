@@ -111,9 +111,10 @@ export const TAG_DESCRIPTIONS: OpenAPIV3.TagObject[] = [
 const baseDocument = (): OpenAPIV3.Document => ({
   openapi: "3.0.3",
   info: {
-    title: "AppStore Web API",
+    title: "Ducker ID API",
     version: "1.0.0",
-    description: "RESTful API for AppStore Web Application."
+    description:
+      "REST API of Ducker ID — identity provider, app registry and admin console."
   },
   servers: [
     {
