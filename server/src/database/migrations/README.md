@@ -8,6 +8,7 @@ Run by [migrate-mongo](https://github.com/seppevs/migrate-mongo), configured in 
 <yyyymmddhhmmss>-<name>.ts   one migration: up + down
 sample-migration.ts          the template `create` copies (never run)
 transforms/                  pure data transforms used by migrations, with specs
+spec/                        specs of the migrations themselves (migrate-mongo reads only the top level)
 ```
 
 What ran is recorded in the `changelog` collection. `changelog_lock` holds a lock while a run is in progress; a run that crashed frees it after 30 minutes.
@@ -27,7 +28,7 @@ To try a migration without touching real data, point it at a new database: `DB_N
 
 ## Rules
 
-1. **Never edit or rename a migration after it has run anywhere.** The changelog records the file name. To change something, write a new migration.
+1. **Never edit or rename a migration after it has run anywhere.** The changelog records the file name. To change something, write a new migration. The one exception is a migration that throws where it should not: a later migration cannot run before it, so it is fixed in place, touching only the branch that throws and leaving the result unchanged on every database where it already succeeded. `category-management` was fixed this way so `up` runs on an empty database, where `indexExists()` throws on a collection that does not exist yet.
 2. **`up` must be idempotent.** Touch only documents still in the old shape. A run that died halfway can then simply run again.
 3. **Check before you write.** Anything that would make `up` fail halfway, such as a unique index that existing data would violate, is checked at the top of `up` and throws before the first write.
 4. **Name collections and indexes literally.** Do not import models or call `syncIndexes()`: a migration must mean the same thing after the models change. Write through `db`, the native driver. Mongoose strict mode would silently drop `$unset` on fields the schema no longer declares.
