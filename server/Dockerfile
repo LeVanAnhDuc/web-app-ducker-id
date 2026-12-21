@@ -9,6 +9,9 @@ COPY package.json pnpm-lock.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm run build
+# Nạp bí mật từ compose secret rồi exec lệnh chính. Đặt cả ở stage này vì
+# compose.dev.yaml chạy server từ đây; CI chạy test ở đây mà không có secret.
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
 
 # ---------------------------------------------------------------------------
 # Stage 2 — prod-deps: chỉ cài thư viện chạy (--prod).
@@ -36,9 +39,11 @@ WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY --from=build /app/dist ./dist
+COPY docker-entrypoint.sh ./
 # winston ghi file vào logs/ (đường dẫn tương đối từ WORKDIR): tạo sẵn, giao cho user node.
 # Chạy read_only thì compose gắn volume vào /app/logs; volume mới nhận quyền node từ thư mục này.
 RUN mkdir logs && chown node:node logs
 # Không chạy bằng root (Runtime Security, lớp 1).
 USER node
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
 CMD ["node", "dist/src/server.js"]

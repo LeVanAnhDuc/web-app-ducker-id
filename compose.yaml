@@ -52,10 +52,13 @@ services:
       DB_NAME: ducker-id
       REDIS_URL: redis://redis:6379
       CORS_ORIGINS: http://localhost:3000
-    # Bí mật (JWT_*_SECRET): đọc từ file riêng, gitignore — không nằm trong file commit này.
-    # Lưu ý: vẫn thấy được qua `docker inspect` container, nên ai có quyền Docker là đọc được.
-    env_file:
-      - ./server/.env.docker
+    # Bí mật (JWT_*_SECRET, USERNAME_EMAIL, PASSWORD_EMAIL) nằm ở server/.env.docker
+    # (gitignore + dockerignore), gắn vào dưới dạng secret: /run/secrets/server_env.
+    # docker-entrypoint.sh nạp chúng cho riêng tiến trình node, nên KHÔNG hiện trong
+    # `docker inspect`, `docker compose config` hay `docker exec ... printenv`.
+    # Ai `docker exec` được vẫn `cat` được file secret — như đọc file trên máy host.
+    secrets:
+      - server_env
     ports:
       - "127.0.0.1:5000:5000"
     # --- Runtime Security ---
@@ -110,6 +113,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+secrets:
+  server_env:
+    file: ./server/.env.docker
 
 volumes:
   mongodata:

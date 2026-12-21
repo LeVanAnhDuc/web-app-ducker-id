@@ -117,8 +117,8 @@ Two ways to run it: the whole stack in Docker, or each piece directly on your ma
 `compose.yaml` starts MongoDB (as replica set `rs0`, initiated by its own healthcheck), Redis, the server and the client, each waiting for the one before it to be healthy.
 
 ```bash
-cp server/.env.docker.example server/.env.docker   # then fill in the three JWT secrets:
-openssl rand -base64 48                            # one per secret, at least 32 characters
+cp server/.env.docker.example server/.env.docker   # then fill in the three JWT secrets and the Gmail SMTP login:
+openssl rand -base64 48                            # one per JWT secret, at least 32 characters
 docker compose up -d --build                       # client on http://localhost:3000, API on http://localhost:5000
 docker compose down                                # data stays in the mongodata / redisdata volumes
 ```
@@ -128,10 +128,12 @@ For server development, `compose.dev.yaml` layers hot reload on top: it runs the
 ```bash
 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 docker compose -f compose.yaml -f compose.dev.yaml watch            # keep running while you edit server/src
-docker compose -f compose.yaml -f compose.dev.yaml exec server pnpm seed
+docker compose -f compose.yaml -f compose.dev.yaml run --rm server pnpm seed
 ```
 
-The stack is for local use only: it runs the server with `NODE_ENV=development` (so the production-only checks below are skipped), binds ports to `127.0.0.1`, and sets no SMTP credentials, so one-time-code emails are not delivered. Add `USERNAME_EMAIL` / `PASSWORD_EMAIL` to `server/.env.docker` to send them.
+The stack is for local use only: it runs the server with `NODE_ENV=development` (so the production-only checks below are skipped), binds ports to `127.0.0.1`, and delivers one-time-code emails only when `USERNAME_EMAIL` / `PASSWORD_EMAIL` (a Gmail account and app password) are filled in `server/.env.docker`.
+
+`server/.env.docker` never reaches git or an image. Compose mounts it as a secret and the server's entrypoint loads it into the Node process alone, so the secrets do not show in `docker inspect`, `docker compose config` or `docker exec … printenv`. That is also why seeding uses `run` rather than `exec`: `exec` skips the entrypoint, so the seed script would start without the JWT secrets and stop with a `ConfigError`.
 
 ### Directly on your machine
 

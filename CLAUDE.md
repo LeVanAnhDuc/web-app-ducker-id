@@ -47,9 +47,9 @@ pnpm everywhere (`packageManager` pins the version in each `package.json`). Ther
 | `automation-test/` | `pnpm test:e2e` / `pnpm test:api`               | browser layer / HTTP layer only              |
 | `automation-test/` | `pnpm coverage:check [--write]`                 | requirement ↔ test case ↔ spec ↔ bug check, `@smoke` ⇔ P0; `--write` regenerates the traceability matrix |
 | `automation-test/` | `pnpm test:unit` / `pnpm typecheck`             | config unit tests (no app needed) / TypeScript |
-| repo root | `docker compose up -d --build` / `down`              | whole stack on :3000 / :5000 — needs `server/.env.docker` (JWT secrets, from `.env.docker.example`) |
+| repo root | `docker compose up -d --build` / `down`              | whole stack on :3000 / :5000 — needs `server/.env.docker` (JWT secrets + SMTP login, from `.env.docker.example`) |
 | repo root | `docker compose -f compose.yaml -f compose.dev.yaml watch` | server hot reload — `server/src` synced into the container |
-| repo root | `docker compose -f compose.yaml -f compose.dev.yaml exec server pnpm seed` | seed inside Docker — only the dev setup has `pnpm` / `ts-node` |
+| repo root | `docker compose -f compose.yaml -f compose.dev.yaml run --rm server pnpm seed` | seed inside Docker — only the dev setup has `pnpm` / `ts-node`; `run`, not `exec` (see below) |
 
 Husky's pre-commit hook runs `lint-staged` in `client/`, `server/` then `automation-test/`.
 
@@ -61,7 +61,7 @@ What the compose files and `.github/workflows/ci.yml` do not say outright:
 - **MongoDB initiates its own replica set** in its healthcheck (`rs.status()` failing → `rs.initiate()`), and `server` waits for it to be healthy. No manual `rs.initiate()` in Docker.
 - **`server` and `client` run `read_only` with `cap_drop: ALL`, as user `node`.** Anything that writes needs a mount: `/tmp` (tmpfs), the server's `/app/logs` (the `serverlogs` volume) and the client's `/app/.next/cache` (tmpfs owned by uid 1000). A new feature that writes to disk fails with `EROFS` until it gets one. `compose.dev.yaml` turns `read_only` off, because `compose watch` copies files into the container.
 - **`NODE_ENV=development` in compose** overrides the image's `production`, so the env schema's production-only rules (32-character secrets, OIDC key pair, SMTP, `CLIENT_URL` / `OIDC_ISSUER`) are not enforced. The compose stack is not a deployment.
-- **Secrets** come from the gitignored, dockerignored `server/.env.docker`; they are still visible to anyone who can run `docker inspect`.
+- **Secrets are a compose secret, not env.** `server/.env.docker` (JWT secrets, `USERNAME_EMAIL` / `PASSWORD_EMAIL`; gitignored and dockerignored) is mounted at `/run/secrets/server_env`, and `server/docker-entrypoint.sh` (the image's `ENTRYPOINT`, in the `build` stage too) exports its lines into the process it then `exec`s. So nothing shows in `docker inspect`, `docker compose config` or `docker exec … printenv` — but **`docker exec` skips the entrypoint**: a one-off command started that way has no secrets and fails env validation. Run one-off commands with `docker compose run --rm server …`, which goes through it. Never move a secret back into `environment:` / `env_file:`. Anyone who can `docker exec` can still `cat` the secret file, as they could read it on the host. `.gitattributes` keeps `*.sh` LF, because `core.autocrlf` would check the script out with CRLF and break `sh`.
 - **CI** (`ci.yml`, on every PR and every push to `main`): `test-server` builds the server image to its `build` stage and runs `pnpm test` in it; then `build-scan-push` builds the server and client images in parallel, fails on any **CRITICAL** vulnerability that has a fix (Trivy, `--ignore-unfixed`), and pushes `ghcr.io/<owner>/<repo>-<app>:<sha>` **only on push to `main`** — a PR is checked, never pushed. There is no deploy step.
 
 ### Running a single test
