@@ -18,11 +18,19 @@ import {
  */
 const CATEGORY_COLLATION = { locale: "en", strength: 2 };
 
+// indexExists() runs listIndexes, which throws NamespaceNotFound on a
+// collection that does not exist yet (an empty database): no collection
+// means no index to drop.
 const dropIndexIfExists = async (
+  db: mongo.Db,
   collection: mongo.Collection,
   name: string
 ) => {
-  if (await collection.indexExists(name)) await collection.dropIndex(name);
+  const exists = await db
+    .listCollections({ name: collection.collectionName }, { nameOnly: true })
+    .hasNext();
+  if (exists && (await collection.indexExists(name)))
+    await collection.dropIndex(name);
 };
 
 export const up = async (db: mongo.Db): Promise<void> => {
@@ -72,8 +80,8 @@ export const up = async (db: mongo.Db): Promise<void> => {
     { $unset: "categoryId" }
   ]);
 
-  await dropIndexIfExists(categories, "name_1");
-  await dropIndexIfExists(categories, "sortOrder_1_name_1");
+  await dropIndexIfExists(db, categories, "name_1");
+  await dropIndexIfExists(db, categories, "sortOrder_1_name_1");
   await categories.createIndex({ slug: 1 }, { unique: true });
   await categories.createIndex(
     { "name.en": 1 },
@@ -81,7 +89,7 @@ export const up = async (db: mongo.Db): Promise<void> => {
   );
   await categories.createIndex({ sortOrder: 1, _id: 1 });
 
-  await dropIndexIfExists(apps, "categoryId_1_sortOrder_1");
+  await dropIndexIfExists(db, apps, "categoryId_1_sortOrder_1");
   await apps.createIndex({ categoryIds: 1, sortOrder: 1 });
 };
 
@@ -102,9 +110,9 @@ export const down = async (db: mongo.Db): Promise<void> => {
   const apps = db.collection("web_apps");
 
   // Old documents have no name.en, so the new unique index must go first
-  await dropIndexIfExists(categories, "name.en_1");
-  await dropIndexIfExists(categories, "slug_1");
-  await dropIndexIfExists(categories, "sortOrder_1__id_1");
+  await dropIndexIfExists(db, categories, "name.en_1");
+  await dropIndexIfExists(db, categories, "slug_1");
+  await dropIndexIfExists(db, categories, "sortOrder_1__id_1");
 
   await categories.updateMany(
     { displayName: { $exists: false }, slug: { $exists: true } },
@@ -114,7 +122,7 @@ export const down = async (db: mongo.Db): Promise<void> => {
     ]
   );
 
-  await dropIndexIfExists(apps, "categoryIds_1_sortOrder_1");
+  await dropIndexIfExists(db, apps, "categoryIds_1_sortOrder_1");
   await apps.updateMany({ categoryIds: { $exists: true } }, [
     { $set: { categoryId: { $arrayElemAt: ["$categoryIds", 0] } } },
     { $unset: "categoryIds" }
