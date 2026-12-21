@@ -24,7 +24,7 @@ The OIDC core is implemented — `/oauth/authorize`, `/oauth/token`, `/oauth/use
 
 ## Commands
 
-pnpm everywhere (`packageManager` pins the version in each `package.json`). There is no docker-compose and no Makefile; MongoDB runs locally and Redis is whatever `server/.env` `REDIS_URL` points at — today a cloud Redis instance (see `server/.env.example`).
+pnpm everywhere (`packageManager` pins the version in each `package.json`). There is no Makefile. Run without Docker, MongoDB runs locally and Redis is whatever `server/.env` `REDIS_URL` points at — today a cloud Redis instance (see `server/.env.example`). `compose.yaml` runs the whole stack instead (MongoDB replica set, Redis, server, client); `compose.dev.yaml` layers server hot reload on top.
 
 | Where     | Command                                             | Purpose                                     |
 | --------- | --------------------------------------------------- | ------------------------------------------- |
@@ -47,8 +47,22 @@ pnpm everywhere (`packageManager` pins the version in each `package.json`). Ther
 | `automation-test/` | `pnpm test:e2e` / `pnpm test:api`               | browser layer / HTTP layer only              |
 | `automation-test/` | `pnpm coverage:check [--write]`                 | requirement ↔ test case ↔ spec ↔ bug check, `@smoke` ⇔ P0; `--write` regenerates the traceability matrix |
 | `automation-test/` | `pnpm test:unit` / `pnpm typecheck`             | config unit tests (no app needed) / TypeScript |
+| repo root | `docker compose up -d --build` / `down`              | whole stack on :3000 / :5000 — needs `server/.env.docker` (JWT secrets, from `.env.docker.example`) |
+| repo root | `docker compose -f compose.yaml -f compose.dev.yaml watch` | server hot reload — `server/src` synced into the container |
+| repo root | `docker compose -f compose.yaml -f compose.dev.yaml exec server pnpm seed` | seed inside Docker — only the dev setup has `pnpm` / `ts-node` |
 
 Husky's pre-commit hook runs `lint-staged` in `client/`, `server/` then `automation-test/`.
+
+### Docker and CI
+
+What the compose files and `.github/workflows/ci.yml` do not say outright:
+
+- **Two networks.** `client` is on `front` only, `mongo` and `redis` on `back` only, `server` on both. The client reaches the API through Next's rewrite to `API_SERVER_URL`, which is a **build** argument (`http://server:5000`): rewrites are frozen into the image at build time, so that image only works where a host named `server` answers.
+- **MongoDB initiates its own replica set** in its healthcheck (`rs.status()` failing → `rs.initiate()`), and `server` waits for it to be healthy. No manual `rs.initiate()` in Docker.
+- **`server` and `client` run `read_only` with `cap_drop: ALL`, as user `node`.** Anything that writes needs a mount: `/tmp` (tmpfs), the server's `/app/logs` (the `serverlogs` volume) and the client's `/app/.next/cache` (tmpfs owned by uid 1000). A new feature that writes to disk fails with `EROFS` until it gets one. `compose.dev.yaml` turns `read_only` off, because `compose watch` copies files into the container.
+- **`NODE_ENV=development` in compose** overrides the image's `production`, so the env schema's production-only rules (32-character secrets, OIDC key pair, SMTP, `CLIENT_URL` / `OIDC_ISSUER`) are not enforced. The compose stack is not a deployment.
+- **Secrets** come from the gitignored, dockerignored `server/.env.docker`; they are still visible to anyone who can run `docker inspect`.
+- **CI** (`ci.yml`, on every PR and every push to `main`): `test-server` builds the server image to its `build` stage and runs `pnpm test` in it; then `build-scan-push` builds the server and client images in parallel, fails on any **CRITICAL** vulnerability that has a fix (Trivy, `--ignore-unfixed`), and pushes `ghcr.io/<owner>/<repo>-<app>:<sha>` **only on push to `main`** — a PR is checked, never pushed. There is no deploy step.
 
 ### Running a single test
 
