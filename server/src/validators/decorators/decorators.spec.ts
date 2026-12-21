@@ -14,6 +14,7 @@ import { validateDto } from "@/validators/validate-dto";
 import {
   ArrayUniqueItems,
   EachItem,
+  HasExactlyOne,
   IsDateOfBirthNotTooOld,
   IsDateOfBirthNotTooYoung,
   IsIsoDateString,
@@ -102,6 +103,19 @@ class PatchDto {
   @IsOptional()
   @IsString()
   name?: string;
+}
+
+@HasExactlyOne(["resetToken", "magicLinkToken"], {
+  message: "forgotPassword:validation.tokenRequired"
+})
+class OneTokenDto {
+  @IsOptional()
+  @IsString()
+  resetToken?: string;
+
+  @IsOptional()
+  @IsString()
+  magicLinkToken?: string;
 }
 
 class EachObjectIdDto {
@@ -457,6 +471,48 @@ describe("IsNotEmptyBody", () => {
     expect(failures).toEqual([]);
     expect({ ...value }).toEqual({ name: "x" });
   });
+});
+
+describe("HasExactlyOne", () => {
+  const failure = {
+    field: "",
+    reason: "hasExactlyOne",
+    key: "forgotPassword:validation.tokenRequired"
+  };
+
+  it('reports neither key against the object, field ""', async () => {
+    const { failures } = await validateDto(OneTokenDto, {});
+
+    expect(failures).toEqual([failure]);
+  });
+
+  it("reports both keys the same way", async () => {
+    const { failures } = await validateDto(OneTokenDto, {
+      resetToken: "a",
+      magicLinkToken: "b"
+    });
+
+    expect(failures).toEqual([failure]);
+  });
+
+  it("counts null as missing", async () => {
+    const { failures } = await validateDto(OneTokenDto, {
+      resetToken: null,
+      magicLinkToken: "b"
+    });
+
+    expect(failures).toEqual([]);
+  });
+
+  it.each([{ resetToken: "a" }, { magicLinkToken: "b" }])(
+    "accepts exactly one key (%o) and adds nothing to the body",
+    async (input) => {
+      const { value, failures } = await validateDto(OneTokenDto, input);
+
+      expect(failures).toEqual([]);
+      expect({ ...value }).toEqual(input);
+    }
+  );
 });
 
 describe("EachItem", () => {

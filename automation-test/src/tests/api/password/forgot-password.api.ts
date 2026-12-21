@@ -16,7 +16,7 @@ import {
 
 // Forgot-password contract — POST /auth/forgot-password/*
 // (server/src/modules/forgot-password). Test cases: test-cases/password.md
-// (TC-PASSWORD-070 … TC-PASSWORD-086). Runs as `guest` (the flow is public).
+// (TC-PASSWORD-070 … TC-PASSWORD-086, TC-PASSWORD-091, TC-PASSWORD-092). Runs as `guest` (the flow is public).
 // Every account is a throwaway from createAccount(); OTPs and magic-link
 // tokens are planted after the real send call (utils/redis.ts), never read
 // from an inbox.
@@ -527,7 +527,7 @@ test(
 // ── Magic link ─────────────────────────────────────────────────────────────
 
 test(
-  "Magic link → reset token → new password; the link works once",
+  "Magic link → new password; verify can repeat and the link works once",
   { tag: ["@TC-PASSWORD-080", "@smoke"] },
   async ({ newApi }) => {
     const api = await newApi();
@@ -541,30 +541,44 @@ test(
       KNOWN_MAGIC_TOKEN
     );
 
-    const verify = await api.forgotPassword.verifyMagicLink(
-      account.email,
-      KNOWN_MAGIC_TOKEN
-    );
-    expect(verify.status()).toBe(200);
-    const { resetToken } = await dataOf<{ resetToken: string }>(verify);
-    expect(resetToken).toMatch(/^[a-f0-9]{128}$/);
+    // Verify is read-only: the reset page may call it on every load.
+    for (const attempt of [1, 2]) {
+      const verify = await api.forgotPassword.verifyMagicLink(
+        account.email,
+        KNOWN_MAGIC_TOKEN
+      );
+      expect(verify.status(), `verify ${attempt}`).toBe(200);
+      expect(await dataOf(verify), `verify ${attempt}`).toEqual({
+        success: true
+      });
+    }
 
-    const reuse = await api.forgotPassword.verifyMagicLink(
+    const reset = await api.forgotPassword.resetWithMagicLink(
       account.email,
-      KNOWN_MAGIC_TOKEN
-    );
-    expect(reuse.status()).toBe(401);
-    expect((await errorOf(reuse)).code).toBe(
-      "FORGOT_PASSWORD_MAGIC_LINK_INVALID"
-    );
-
-    const reset = await api.forgotPassword.reset(
-      account.email,
-      resetToken,
+      KNOWN_MAGIC_TOKEN,
       NEW_PASSWORD
     );
     expect(reset.status()).toBe(200);
     expect((await loginOverApi(account.email, NEW_PASSWORD)).status).toBe(200);
+
+    // Reset spent the link: neither verify nor a second reset accept it.
+    const verifyAfter = await api.forgotPassword.verifyMagicLink(
+      account.email,
+      KNOWN_MAGIC_TOKEN
+    );
+    expect(verifyAfter.status()).toBe(401);
+    expect((await errorOf(verifyAfter)).code).toBe(
+      "FORGOT_PASSWORD_MAGIC_LINK_INVALID"
+    );
+    const resetAgain = await api.forgotPassword.resetWithMagicLink(
+      account.email,
+      KNOWN_MAGIC_TOKEN,
+      "Another@123"
+    );
+    expect(resetAgain.status()).toBe(401);
+    expect((await errorOf(resetAgain)).code).toBe(
+      "FORGOT_PASSWORD_MAGIC_LINK_INVALID"
+    );
   }
 );
 
@@ -595,5 +609,62 @@ test(
     expect((await errorOf(cooldown)).code).toBe(
       "FORGOT_PASSWORD_MAGIC_LINK_COOLDOWN"
     );
+  }
+);
+
+test(
+  "Reset takes exactly one credential",
+  { tag: ["@TC-PASSWORD-091"] },
+  async ({ newApi }) => {
+    const api = await newApi();
+    const email = throwawayEmail("fp-onecred");
+    const token = "ab".repeat(64);
+
+    for (const [label, body] of [
+      ["neither", { email, newPassword: NEW_PASSWORD }],
+      [
+        "both",
+        {
+          email,
+          newPassword: NEW_PASSWORD,
+          resetToken: token,
+          magicLinkToken: token
+        }
+      ]
+    ] as const) {
+      const res = await api.forgotPassword.resetWith(body);
+      expect(res.status(), label).toBe(400);
+      const error = await errorOf(res);
+      expect(error.code, label).toBe("VALIDATION_ERROR");
+      expect(error.errors, label).toEqual([
+        expect.objectContaining({ field: "", reason: "hasExactlyOne" })
+      ]);
+    }
+  }
+);
+
+test(
+  "A magic link for an unknown email answers like a wrong token",
+  { tag: ["@TC-PASSWORD-092"] },
+  async ({ newApi }) => {
+    const api = await newApi();
+    const account = await createAccount({ tag: "fp-magicenum" });
+    const unknown = throwawayEmail("fp-magicnobody");
+
+    const wrongToken = await api.forgotPassword.verifyMagicLink(
+      account.email,
+      "cd".repeat(64)
+    );
+    const unknownEmail = await api.forgotPassword.verifyMagicLink(
+      unknown,
+      "cd".repeat(64)
+    );
+
+    expect(wrongToken.status()).toBe(401);
+    expect(unknownEmail.status()).toBe(401);
+    const [a, b] = [await errorOf(wrongToken), await errorOf(unknownEmail)];
+    expect(a.code).toBe("FORGOT_PASSWORD_MAGIC_LINK_INVALID");
+    expect(b.code).toBe(a.code);
+    expect(b.message).toBe(a.message);
   }
 );

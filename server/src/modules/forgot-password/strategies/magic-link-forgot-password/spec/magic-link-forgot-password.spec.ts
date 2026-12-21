@@ -4,15 +4,15 @@ import type {
   ForgotPasswordMagicLinkVerifyBodyDto
 } from "../../../dtos/requests";
 import type { MagicLinkForgotPasswordRepository } from "../../../repositories/magic-link-forgot-password.repository";
-import type { ResetTokenRepository } from "../../../repositories/reset-token.repository";
 // common
-import { BadRequestError, UnauthorizedError } from "@/exceptions";
+import { BadRequestError } from "@/exceptions";
 // others
 import { EmailType } from "@/types/services/email";
 import {
   AuthExistsGuard,
   MagicLinkCooldownGuard,
-  MagicLinkResendLimitGuard
+  MagicLinkResendLimitGuard,
+  MagicLinkValidGuard
 } from "../../../guards";
 import { ForgotPasswordAuditService } from "../../../services/forgot-password-audit";
 import { buildUserWithAuth } from "@test/factories/user-with-auth.factory";
@@ -43,10 +43,6 @@ const setup = () => {
     cleanupAll: jest.fn().mockResolvedValue(undefined)
   } as unknown as jest.Mocked<MagicLinkForgotPasswordRepository>;
 
-  const resetTokenRepo = {
-    createAndStore: jest.fn().mockResolvedValue("reset-token")
-  } as unknown as jest.Mocked<ResetTokenRepository>;
-
   const userService = {
     findByEmailWithAuth: jest
       .fn()
@@ -58,17 +54,16 @@ const setup = () => {
 
   return {
     magicLinkRepo,
-    resetTokenRepo,
     userService,
     emailDispatcher,
     historyService,
     strategy: new MagicLinkForgotPasswordStrategy(
       magicLinkRepo,
-      resetTokenRepo,
       emailDispatcher,
       new MagicLinkCooldownGuard(magicLinkRepo),
       new MagicLinkResendLimitGuard(magicLinkRepo),
       new AuthExistsGuard(userService as never),
+      new MagicLinkValidGuard(magicLinkRepo),
       new ForgotPasswordAuditService(historyService)
     )
   };
@@ -139,34 +134,43 @@ describe("MagicLinkForgotPasswordStrategy.sendLink", () => {
 });
 
 describe("MagicLinkForgotPasswordStrategy.verifyLink", () => {
-  it("returns a reset token and clears the magic-link data", async () => {
-    const { strategy, magicLinkRepo, resetTokenRepo } = setup();
+  it("confirms a live link without spending it", async () => {
+    const { strategy, magicLinkRepo } = setup();
 
     const result = await strategy.verifyLink(verifyBody());
 
     expect(magicLinkRepo.verifyToken).toHaveBeenCalledWith(EMAIL, "a-token");
-    expect(resetTokenRepo.createAndStore).toHaveBeenCalledWith(EMAIL);
-    expect(magicLinkRepo.cleanupAll).toHaveBeenCalledWith(EMAIL);
-    expect(result).toEqual({ success: true, resetToken: "reset-token" });
+    expect(magicLinkRepo.cleanupAll).not.toHaveBeenCalled();
+    expect(result).toEqual({ success: true });
+  });
+
+  it("answers the same on every call while the link lives", async () => {
+    const { strategy } = setup();
+
+    const first = await strategy.verifyLink(verifyBody());
+    const second = await strategy.verifyLink(verifyBody());
+
+    expect(second).toEqual(first);
   });
 
   it("records and rejects an invalid token", async () => {
-    const { strategy, magicLinkRepo, resetTokenRepo, historyService } = setup();
+    const { strategy, magicLinkRepo, historyService } = setup();
     magicLinkRepo.verifyToken.mockResolvedValue(false);
 
-    await expect(strategy.verifyLink(verifyBody())).rejects.toThrow(
-      UnauthorizedError
-    );
+    await expect(strategy.verifyLink(verifyBody())).rejects.toMatchObject({
+      code: "FORGOT_PASSWORD_MAGIC_LINK_INVALID"
+    });
     expect(historyService.recordFailedLogin).toHaveBeenCalled();
-    expect(resetTokenRepo.createAndStore).not.toHaveBeenCalled();
   });
 
-  it("refuses an unknown email outright, unlike sendLink", async () => {
-    const { strategy, userService } = setup();
+  it("answers an unknown email with the same code as a wrong token", async () => {
+    const { strategy, magicLinkRepo, userService, historyService } = setup();
+    magicLinkRepo.verifyToken.mockResolvedValue(false);
     userService.findByEmailWithAuth.mockResolvedValue(null);
 
-    await expect(strategy.verifyLink(verifyBody())).rejects.toThrow(
-      UnauthorizedError
-    );
+    await expect(strategy.verifyLink(verifyBody())).rejects.toMatchObject({
+      code: "FORGOT_PASSWORD_MAGIC_LINK_INVALID"
+    });
+    expect(historyService.recordFailedLogin).not.toHaveBeenCalled();
   });
 });

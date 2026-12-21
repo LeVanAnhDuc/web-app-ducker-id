@@ -1,25 +1,25 @@
 "use client";
 
-// libs
-import { FormProvider, useForm } from "react-hook-form";
 // types
-import type { ForgotPasswordResetFormValues } from "@/types/ForgotPasswordReset";
 import type { ForgotPasswordResetMessages } from "@/types/libs";
 // components
-import CustomButton from "@/components/CustomButton";
-import PasswordInput from "@/components/PasswordInput";
-import PasswordRequirements from "../../components/PasswordRequirements";
-// forms
-import { forgotPasswordResetFormProps } from "@/forms/ForgotPasswordReset";
+import NewPasswordForm from "../../components/NewPasswordForm";
+import ResetLinkError from "../../components/ResetLinkError";
+import ResetLinkInvalid from "../../components/ResetLinkInvalid";
+import ResetLinkVerifying from "../../components/ResetLinkVerifying";
 // hooks
-import { useSubmitGuard } from "@/hooks";
 import { useForgotPasswordReset } from "../../hooks/useForgotPasswordReset";
+import { useVerifyForgotPasswordMagicLink } from "../../hooks/useVerifyForgotPasswordMagicLink";
 // others
+import { getApiErrorCode } from "@/utils";
 import CONSTANTS from "@/constants";
 
-const { NEW_PASSWORD } = CONSTANTS.FIELD_NAMES.FORGOT_PASSWORD_FIELD_NAMES;
-const { CONFIRM_PASSWORD } = CONSTANTS.FIELD_NAMES.FORGOT_PASSWORD_FIELD_NAMES;
+const { MAGIC_LINK } = CONSTANTS.LOGIN_HISTORY.METHOD;
+const { FORGOT_PASSWORD_MAGIC_LINK_INVALID } = CONSTANTS.ERROR_CODES;
 
+// Picks the branch from the link check and the reset: verifying → link
+// invalid → could not check → form. The OTP flow arrives with a reset token
+// already checked, so it goes straight to the form.
 const ForgotPasswordResetForm = ({
   email,
   token,
@@ -31,82 +31,59 @@ const ForgotPasswordResetForm = ({
   method?: string;
   translations: ForgotPasswordResetMessages;
 }) => {
-  const methods = useForm<ForgotPasswordResetFormValues>({
-    ...forgotPasswordResetFormProps
+  const isMagicLink = method === MAGIC_LINK;
+  const { form, message } = translations;
+
+  const verify = useVerifyForgotPasswordMagicLink({
+    email,
+    token,
+    enabled: isMagicLink
+  });
+  const reset = useForgotPasswordReset({
+    email,
+    token,
+    isMagicLink,
+    successMessage: message.success
   });
 
-  const {
-    input: {
-      labelNewPassword,
-      placeholderNewPassword,
-      labelConfirmPassword,
-      placeholderConfirmPassword
-    },
-    requirements,
-    button: { reset }
-  } = translations.form;
-  const { success } = translations.message;
+  const isLinkInvalid =
+    reset.isCredentialExpired ||
+    getApiErrorCode(verify.error) === FORGOT_PASSWORD_MAGIC_LINK_INVALID;
 
-  const {
-    resetToken,
-    isVerifying,
-    verifyFailed,
-    reset: doReset,
-    isResetting
-  } = useForgotPasswordReset({ email, token, method, successMessage: success });
-  const { run, release } = useSubmitGuard();
-
-  const onSubmit = (data: ForgotPasswordResetFormValues) =>
-    run(() => {
-      doReset(data[NEW_PASSWORD], { onSettled: release });
-    });
-
-  if (isVerifying) {
+  if (isLinkInvalid)
     return (
-      <p className="text-muted-foreground py-8 text-center text-sm">
-        Verifying...
-      </p>
+      <ResetLinkInvalid
+        email={email}
+        labels={{
+          message: message.error.tokenExpired,
+          requestNewLink: form.button.requestNewLink
+        }}
+      />
     );
-  }
 
-  if (verifyFailed) {
+  if (isMagicLink && verify.isError)
     return (
-      <p className="text-destructive py-8 text-center text-sm">
-        {translations.message.error.tokenExpired}
-      </p>
+      <ResetLinkError
+        onRetry={() => void verify.refetch()}
+        isRetrying={verify.isFetching}
+        labels={{
+          message: message.error.verifyFailed,
+          tryAgain: form.button.tryAgain
+        }}
+      />
     );
-  }
 
-  const isDisabled = isResetting || !resetToken;
+  if (isMagicLink && verify.isPending)
+    return <ResetLinkVerifying label={message.verifying} />;
 
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-5">
-        <PasswordInput
-          name={NEW_PASSWORD}
-          label={labelNewPassword}
-          placeholder={placeholderNewPassword}
-          autoComplete="new-password"
-          disabled={isDisabled}
-        />
-        <PasswordInput
-          name={CONFIRM_PASSWORD}
-          label={labelConfirmPassword}
-          placeholder={placeholderConfirmPassword}
-          autoComplete="new-password"
-          disabled={isDisabled}
-        />
-        <PasswordRequirements labels={requirements} />
-        <CustomButton
-          type="submit"
-          fullWidth
-          loading={isResetting}
-          disabled={isDisabled}
-        >
-          {reset}
-        </CustomButton>
-      </form>
-    </FormProvider>
+    <NewPasswordForm
+      onReset={(newPassword, onSettled) =>
+        reset.mutate(newPassword, { onSettled })
+      }
+      isResetting={reset.isPending}
+      translations={form}
+    />
   );
 };
 

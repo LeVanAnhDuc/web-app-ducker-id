@@ -4,6 +4,7 @@ import type {
   VerifyOtpResponse,
   SendMagicLinkResponse,
   VerifyMagicLinkResponse,
+  ResetPasswordPayload,
   ResetPasswordResponse
 } from "@/types/ForgotPassword";
 // others
@@ -53,12 +54,10 @@ export const verifyForgotPasswordMagicLink = async (
 };
 
 export const forgotPasswordReset = async (
-  email: string,
-  resetToken: string,
-  newPassword: string
+  payload: ResetPasswordPayload
 ): Promise<ResetPasswordResponse> => {
   const response = await axiosInstance.post<
     ResponsePattern<ResetPasswordResponse>
-  >(END_POINTS.AUTH_FORGOT_PASSWORD_RESET, { email, resetToken, newPassword });
+  >(END_POINTS.AUTH_FORGOT_PASSWORD_RESET, payload);
   return response.data.data;
 };

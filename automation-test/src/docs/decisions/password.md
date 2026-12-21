@@ -66,6 +66,12 @@
 - **Q12** (tự quyết 2026-10-14, cần user duyệt): Text "Server error. Please try again later." không nằm trong catalogue
   nào (viết cứng trong `client/src/libs/query-client.ts`) — assert thế nào khi spec không được viết chuỗi? → thêm
   `clientLiteral.serverErrorToast` vào `data/copy.ts`, kèm đường dẫn nguồn. → REQ-PASSWORD-03, REQ-PASSWORD-04
+- **Q13** (user duyệt 2026-12-21, `docs/specs/forgot-password-magic-link-idempotent/design.md`): `magic-link/verify`
+  có được tiêu link không? → không: verify chỉ kiểm tra (gọi lại bao nhiêu lần cũng 200 `{ success: true }`), và reset
+  nhận chính token của link (`magicLinkToken`) rồi mới tiêu nó. Trang reset verify mỗi lần tải, mà một lần tải có thể lặp
+  (StrictMode của `next dev`, reload, tab thứ hai), nên verify tiêu link là nguyên nhân BUG-PASSWORD-06. Khác Q8 (OTP):
+  link sai cho email không có tài khoản trả **cùng** 401 `FORGOT_PASSWORD_MAGIC_LINK_INVALID` như token sai. →
+  REQ-PASSWORD-02 (TC-PASSWORD-063, -080, -091, -092, -093)
 
 ## Tài khoản test
 
@@ -81,7 +87,9 @@
 
 ## Dữ kiện server
 
-- **forgot-password:** mã 6 chữ số, sống 300 s; link 128 hex, sống 900 s; reset token 128 hex, sống 600 s. Cooldown gửi
+- **forgot-password:** mã 6 chữ số, sống 300 s; link 128 hex, sống 900 s (verify chỉ kiểm tra, reset tiêu link); reset
+  token 128 hex (chỉ luồng OTP), sống 600 s. `reset` nhận đúng một trong `resetToken` / `magicLinkToken`, thiếu hoặc
+  thừa → 400 `hasExactlyOne`. Cooldown gửi
   60 s; lần gửi thứ 4 trong cửa sổ → 400 `…_RESEND_LIMIT`; 5 mã sai → 400 `FORGOT_PASSWORD_OTP_LOCKED` (15 phút).
   Rate limit: `otp/*` và `magic-link/*` 10 / IP và 5 / email mỗi 15 phút, `reset` 10 / IP — 429 `TOO_MANY_REQUESTS`.
 - **change-password:** `authGuard` → limiter 5 / 15 phút theo IP + authId (đếm mọi lần thử, trước validation) → Joi.

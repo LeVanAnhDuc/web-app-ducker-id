@@ -15,9 +15,14 @@ import type {
 } from "../../dtos";
 import type { AuthenticationService } from "@/modules/authentication/authentication.service";
 import type { ResetTokenRepository } from "../../repositories/reset-token.repository";
+import type { MagicLinkForgotPasswordRepository } from "../../repositories/magic-link-forgot-password.repository";
 import type { OtpForgotPasswordStrategy } from "../../strategies/otp-forgot-password";
 import type { MagicLinkForgotPasswordStrategy } from "../../strategies/magic-link-forgot-password";
-import type { AuthExistsGuard, ResetTokenValidGuard } from "../../guards";
+import type {
+  AuthExistsGuard,
+  MagicLinkValidGuard,
+  ResetTokenValidGuard
+} from "../../guards";
 import type { ForgotPasswordAuditService } from "../forgot-password-audit";
 // dtos
 import { toResetPasswordResponseDto } from "../../dtos";
@@ -33,10 +38,12 @@ export class ForgotPasswordService {
   constructor(
     private readonly authService: AuthenticationService,
     private readonly resetTokenRepo: ResetTokenRepository,
+    private readonly magicLinkRepo: MagicLinkForgotPasswordRepository,
     private readonly otpStrategy: OtpForgotPasswordStrategy,
     private readonly magicLinkStrategy: MagicLinkForgotPasswordStrategy,
     private readonly authExistsGuard: AuthExistsGuard,
     private readonly resetTokenValidGuard: ResetTokenValidGuard,
+    private readonly magicLinkValidGuard: MagicLinkValidGuard,
     private readonly audit: ForgotPasswordAuditService
   ) {}
 
@@ -66,16 +73,25 @@ export class ForgotPasswordService {
   async resetPassword(
     body: ResetPasswordBodyDto
   ): Promise<ResetPasswordResponseDto> {
-    const { email, resetToken, newPassword } = body;
+    const { email, resetToken, magicLinkToken, newPassword } = body;
 
-    await this.resetTokenValidGuard.assert(email, resetToken);
+    // The DTO guarantees exactly one of the two. The magic link is spent only
+    // here, never by verify, so the reset page can verify it on every load.
+    if (magicLinkToken) {
+      await this.magicLinkValidGuard.assert(email, magicLinkToken);
+    } else {
+      await this.resetTokenValidGuard.assert(email, resetToken!);
+    }
 
     const { auth } = await this.authExistsGuard.assert(email);
 
     const hashedPassword = hashValue(newPassword);
     await this.authService.updatePassword(auth._id.toString(), hashedPassword);
 
-    await this.resetTokenRepo.clear(email);
+    await Promise.all([
+      this.resetTokenRepo.clear(email),
+      this.magicLinkRepo.cleanupAll(email)
+    ]);
 
     this.audit.recordPasswordReset({ email, auth });
 
