@@ -1,16 +1,17 @@
 "use client";
 
 // libs
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-const useHasMounted = (): boolean => {
-  const [mounted, setMounted] = useState(false);
+const subscribe = () => () => {};
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  return mounted;
-};
+// `false` on the server and during hydration, `true` on every client render
+// after it — without a setState inside an effect.
+const useHasMounted = (): boolean =>
+  useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
 
 export default useHasMounted;

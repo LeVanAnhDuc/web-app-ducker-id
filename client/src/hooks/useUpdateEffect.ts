@@ -1,19 +1,31 @@
 "use client";
 
 // libs
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 // types
 import type { DependencyList, EffectCallback } from "react";
-// hooks
-import useFirstMountState from "./useFirstMountState";
 
 const useUpdateEffect = (callback: EffectCallback, deps?: DependencyList) => {
-  const isFirstMount = useFirstMountState();
+  // Read and written only inside effects: a ref touched during render is
+  // what react-hooks/refs forbids.
+  const isFirstRun = useRef(true);
 
   useEffect(() => {
-    if (isFirstMount) return;
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
     return callback();
   }, deps);
+
+  // StrictMode unmounts and remounts once in development; re-arm so the
+  // remount counts as a mount again instead of an update.
+  useEffect(
+    () => () => {
+      isFirstRun.current = true;
+    },
+    []
+  );
 };
 
 export default useUpdateEffect;

@@ -1,6 +1,6 @@
 "use client";
 // libs
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 // types
 import type { RefObject } from "react";
@@ -36,7 +36,9 @@ const RecentAppsList = ({
   const openApp = useOpenApp();
   const toggleFavorite = useToggleFavorite();
   const hideApp = useHideRecentApp();
-  const groups = useMemo(() => groupRecentApps(items, Date.now()), [items]);
+  // Fixed when the list mounts: reading the clock in render is impure.
+  const [now] = useState(() => Date.now());
+  const groups = useMemo(() => groupRecentApps(items, now), [items, now]);
   const labels = {
     open: t("card.open"),
     remove: t("card.remove"),

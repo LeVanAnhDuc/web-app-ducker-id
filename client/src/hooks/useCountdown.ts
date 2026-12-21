@@ -4,11 +4,14 @@ import { useState, useEffect, useRef, useCallback } from "react";
 
 const useCountdown = (initialSeconds: number) => {
   const [seconds, setSeconds] = useState(initialSeconds);
-  const endTimeRef = useRef(Date.now() + initialSeconds * 1000);
+  // Set when the timer starts, not during render: Date.now() is impure.
+  const endTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
+    endTimeRef.current ??= Date.now() + initialSeconds * 1000;
     const timer = setInterval(() => {
-      const remaining = Math.ceil((endTimeRef.current - Date.now()) / 1000);
+      const end = endTimeRef.current ?? Date.now();
+      const remaining = Math.ceil((end - Date.now()) / 1000);
       setSeconds(Math.max(0, remaining));
     }, 1000);
 

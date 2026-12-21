@@ -1,7 +1,6 @@
 "use client";
 
 // libs
-import { useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
 // types
@@ -19,7 +18,7 @@ import EntitlementMatrixTable from "../../components/EntitlementMatrixTable";
 import MatrixFormSyncEffect from "../../ghosts/MatrixFormSyncEffect";
 import MatrixAnnouncer from "../../ghosts/MatrixAnnouncer";
 // hooks
-import { useAnnounce } from "@/hooks";
+import { useAnnounce, useSubmitGuard } from "@/hooks";
 import useAppCatalog from "../../hooks/useAppCatalog";
 import useUserGrants from "../../hooks/useUserGrants";
 import useUpdateUserGrants from "../../hooks/useUpdateUserGrants";
@@ -67,22 +66,20 @@ const AdminEntitlementsMatrix = ({
 
   // `isSaving` disables Save only after a re-render; both clicks of a
   // double-click land before it, so the guard has to be synchronous.
-  const isSubmittingRef = useRef(false);
+  const { run, release } = useSubmitGuard();
 
   const handleSave = (values: EntitlementMatrixFormValues) => {
-    if (isSubmittingRef.current) return;
     const changes = diffEntitlementGrants(values, buildDefaults());
     if (changes.length === 0) return;
-    isSubmittingRef.current = true;
-    updateMutation.mutate(changes, {
-      onSuccess: () => {
-        onEditingChange(false);
-        announce(tAnnounce("saved"));
-      },
-      onSettled: () => {
-        isSubmittingRef.current = false;
-      }
-    });
+    run(() =>
+      updateMutation.mutate(changes, {
+        onSuccess: () => {
+          onEditingChange(false);
+          announce(tAnnounce("saved"));
+        },
+        onSettled: release
+      })
+    );
   };
 
   const handleCheckAllToggle = (

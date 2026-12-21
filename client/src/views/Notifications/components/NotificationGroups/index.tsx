@@ -1,6 +1,7 @@
 "use client";
 
 // libs
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 // types
 import type { ApiNotification, NotifGroup } from "@/types/Notification";
@@ -29,7 +30,8 @@ const NotificationGroups = ({
   isMarking: boolean;
 }) => {
   const t = useTranslations("notifications.groups");
-  const now = Date.now();
+  // Fixed when the list mounts: reading the clock in render is impure.
+  const [now] = useState(() => Date.now());
   const grouped: Record<NotifGroup, ApiNotification[]> = {
     today: [],
     yesterday: [],
