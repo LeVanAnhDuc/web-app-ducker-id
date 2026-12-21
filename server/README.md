@@ -8,7 +8,7 @@ RESTful API server for **Ducker ID (Identity Management System)** — a central 
 | --------------- | -------------------------------------- |
 | Runtime         | Node.js + Express                      |
 | Language        | TypeScript                             |
-| Database        | MongoDB (Mongoose 8)                   |
+| Database        | MongoDB (Mongoose 9)                   |
 | Cache / Queue   | Redis (node-redis) + BullMQ            |
 | Authentication  | JWT (access + refresh tokens) + bcrypt |
 | Validation      | class-validator + class-transformer    |
