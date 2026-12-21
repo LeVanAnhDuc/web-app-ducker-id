@@ -1,31 +1,172 @@
-# CI cho web-app-store: test -> build -> quét Trivy -> push ghcr.io (chỉ khi push lên main).
-# Chạy thử trên máy:  act push -j test-server -P ubuntu-latest=catthehacker/ubuntu:act-22.04 --container-daemon-socket /var/run/docker.sock
+# CI cho Ducker ID, chia theo stage (GitHub Actions không có "stage": ghép bằng `needs`).
+#   Stage 0 — changes: package nào có file đổi? Chỉ job của package đó chạy, còn lại "skipped".
+#   Stage 1 — verify:  tối đa 3 job song song, không cần app chạy (lint, type-check, format, unit test).
+#   Stage 2 — build:   build image, quét Trivy, push ghcr.io (chỉ khi push lên main).
+#                      PR: chỉ app có thay đổi. Push main: cả 2 app, để mỗi SHA đủ cặp image.
+# Job id dạng <stage>-<đích> (id không được chứa ":"); tên hiển thị dạng "<stage>: <đích>".
 name: CI
 
 on:
   push:
-    branches: [main]           # nhánh nào thì chạy (và được push image)?
-  pull_request:              # sự kiện nào để kiểm tra code TRƯỚC khi merge?
+    branches: [main] # nhánh nào thì chạy (và được push image)?
+  pull_request: # kiểm tra code TRƯỚC khi merge
 
 jobs:
-  test-server:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build image tới stage có thư viện dev
-        run: docker build --target build -t was-server-test ./server
-      - name: Chạy unit test (mã thoát khác 0 thì job đỏ)
-        run: docker run --rm was-server-test pnpm test
-
-  build-scan-push:
-    needs: test-server       # chỉ chạy khi job test xanh
+  # ---------------------------------------------------------------------------
+  # Stage 0 — changes
+  # ---------------------------------------------------------------------------
+  changes:
+    name: "changes: detect"
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write        # quyền ghi để push image lên ghcr.io
+      pull-requests: read # paths-filter đọc danh sách file của PR qua API
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+      client: ${{ steps.filter.outputs.client }}
+      automation-test: ${{ steps.filter.outputs.automation-test }}
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4 # push cần git history để so với commit trước
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            server:
+              - "server/**"
+              - ".github/workflows/**"
+            client:
+              - "client/**"
+              - ".github/workflows/**"
+            automation-test:
+              - "automation-test/**"
+              - "server/src/database/seeders/data/**" # config của suite đọc tài khoản seed ở đây
+              - ".github/workflows/**"
+      - name: App cần build ở stage 2
+        id: apps
+        env:
+          EVENT: ${{ github.event_name }}
+          SERVER: ${{ steps.filter.outputs.server }}
+          CLIENT: ${{ steps.filter.outputs.client }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            apps='["server","client"]'
+          else
+            apps=$(jq -cn --arg s "$SERVER" --arg c "$CLIENT" \
+              '[if $s == "true" then "server" else empty end, if $c == "true" then "client" else empty end]')
+          fi
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # Stage 1 — verify
+  # ---------------------------------------------------------------------------
+  verify-server:
+    name: "verify: server"
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # phiên bản pnpm đọc từ packageManager
+        with:
+          package_json_file: server/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # cùng Node với image (node:22-alpine)
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Type-check
+        run: pnpm type-check
+      - name: Format
+        run: pnpm format:check
+      - name: Unit test (Jest, không cần DB)
+        run: pnpm test
+
+  verify-client:
+    name: "verify: client"
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Type-check
+        run: pnpm exec tsc --noEmit
+      - name: Format
+        run: pnpm format:check
+      # Client chưa có unit test; `next build` được kiểm ở "build: client".
+
+  verify-automation-test:
+    name: "verify: automation-test"
+    needs: changes
+    if: needs.changes.outputs.automation-test == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: automation-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: automation-test/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: automation-test/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Type-check
+        run: pnpm typecheck
+      - name: Format
+        run: pnpm format:check
+      # Chưa có ESLint trong automation-test nên không có bước lint.
+      - name: Unit test của config (không cần app)
+        run: pnpm test:unit
+      - name: Coverage (requirement ↔ test case ↔ spec ↔ bug)
+        run: pnpm coverage:check
+      # Bộ e2e/API (pnpm test) cần cả stack chạy: chưa có trong CI.
+
+  # ---------------------------------------------------------------------------
+  # Stage 2 — build
+  # ---------------------------------------------------------------------------
+  build:
+    name: "build: ${{ matrix.app }}"
+    needs: [changes, verify-server, verify-client, verify-automation-test]
+    # Job bị skip ở stage 1 (package không đổi) vẫn cho qua; chỉ chặn khi có job đỏ hoặc bị huỷ.
+    # Thiếu always() thì một job skipped làm build skipped theo.
+    if: >-
+      always()
+      && needs.changes.result == 'success'
+      && needs.changes.outputs.apps != '[]'
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # quyền ghi để push image lên ghcr.io
     strategy:
+      fail-fast: false
       matrix:
-        app: [server, client]  # job này chạy 2 lần song song, mỗi app một lần
+        app: ${{ fromJSON(needs.changes.outputs.apps) }} # mỗi app một job song song
     steps:
       - uses: actions/checkout@v4
       - name: Tên image (ghcr.io bắt buộc chữ thường)
@@ -38,7 +179,7 @@ jobs:
           aquasec/trivy:0.69.3 image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1
           "$IMAGE:${{ github.sha }}"
       - name: Push lên ghcr.io
-        if: github.event_name == 'push' && !env.ACT    # PR chỉ kiểm tra, không push; chạy bằng act thì bỏ qua
+        if: github.event_name == 'push' && !env.ACT # PR chỉ kiểm tra, không push; chạy bằng act thì bỏ qua
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$IMAGE:${{ github.sha }}"
