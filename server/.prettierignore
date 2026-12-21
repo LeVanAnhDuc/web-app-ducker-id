@@ -4,3 +4,6 @@ node_modules
 dist
 .vscode
 .doc
+
+# Frozen pre-migration OpenAPI snapshots (openapi.spec.ts diffs against them) — never hand-edited
+test/fixtures/openapi

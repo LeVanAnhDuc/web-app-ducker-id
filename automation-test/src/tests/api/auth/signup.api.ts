@@ -338,7 +338,11 @@ test(
       [{ fullName: "A" }, "fullName", "minLength"],
       [{ fullName: "John3" }, "fullName", "matches"],
       [{ gender: "unknown" }, "gender", "isIn"],
-      [{ dateOfBirth: yearsAgo(13, 2) }, "dateOfBirth", "isDateOfBirthNotTooYoung"], // 12 y
+      [
+        { dateOfBirth: yearsAgo(13, 2) },
+        "dateOfBirth",
+        "isDateOfBirthNotTooYoung"
+      ], // 12 y
       [{ dateOfBirth: yearsAgo(121) }, "dateOfBirth", "isDateOfBirthNotTooOld"],
       [{ confirmPassword: "Signup@124" }, "confirmPassword", "matchesProperty"],
       [{ acceptTerms: false }, "acceptTerms", "equals"],

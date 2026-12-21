@@ -16,7 +16,6 @@ Ducker ID (Identity Management System) is the sign-in gateway and app launcher p
 > Renaming the fixture and its assertions is one atomic change that has to be verified by
 > running e2e — which needs MongoDB plus a running client and server, so it was not attempted
 > blind. Dated specs under `docs/specs/` keep `IDMS` as historical record.
-> The OpenAPI document also still calls itself `AppStore Web API` (`server/src/libs/swagger/openapi.ts`).
 
 The OIDC core is implemented — `/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, discovery and JWKS, with Authorization Code + PKCE. Missing from MVP-1: consent screen, `/oauth/introspect`, `/oauth/revoke`, refresh-token grant and back-channel logout. See `docs/project-goals.md` and `docs/unfinished-features.md`.
 
@@ -24,7 +23,7 @@ The OIDC core is implemented — `/oauth/authorize`, `/oauth/token`, `/oauth/use
 
 ## Commands
 
-pnpm everywhere (`packageManager` pins the version in each `package.json`). There is no docker-compose and no Makefile; MongoDB runs locally and Redis is whatever `server/.env` `REDIS_URL` points at — today a cloud Redis instance (see `server/.env.example`).
+pnpm everywhere (`packageManager` pins the version in each `package.json`). There is no Makefile. Run without Docker, MongoDB runs locally and Redis is whatever `server/.env` `REDIS_URL` points at — today a cloud Redis instance (see `server/.env.example`). `compose.yaml` runs the whole stack instead (MongoDB replica set, Redis, server, client); `compose.dev.yaml` layers server hot reload on top.
 
 | Where     | Command                                             | Purpose                                     |
 | --------- | --------------------------------------------------- | ------------------------------------------- |
@@ -47,8 +46,22 @@ pnpm everywhere (`packageManager` pins the version in each `package.json`). Ther
 | `automation-test/` | `pnpm test:e2e` / `pnpm test:api`               | browser layer / HTTP layer only              |
 | `automation-test/` | `pnpm coverage:check [--write]`                 | requirement ↔ test case ↔ spec ↔ bug check, `@smoke` ⇔ P0; `--write` regenerates the traceability matrix |
 | `automation-test/` | `pnpm test:unit` / `pnpm typecheck`             | config unit tests (no app needed) / TypeScript |
+| repo root | `docker compose up -d --build` / `down`              | whole stack on :3000 / :5000 — needs `server/.env.docker` (JWT secrets + SMTP login, from `.env.docker.example`) |
+| repo root | `docker compose -f compose.yaml -f compose.dev.yaml watch` | server hot reload — `server/src` synced into the container |
+| repo root | `docker compose -f compose.yaml -f compose.dev.yaml run --rm server pnpm seed` | seed inside Docker — only the dev setup has `pnpm` / `ts-node`; `run`, not `exec` (see below) |
 
 Husky's pre-commit hook runs `lint-staged` in `client/`, `server/` then `automation-test/`.
+
+### Docker and CI
+
+What the compose files and `.github/workflows/ci.yml` do not say outright:
+
+- **Two networks.** `client` is on `front` only, `mongo` and `redis` on `back` only, `server` on both. The client reaches the API through Next's rewrite to `API_SERVER_URL`, which is a **build** argument (`http://server:5000`): rewrites are frozen into the image at build time, so that image only works where a host named `server` answers.
+- **MongoDB initiates its own replica set** in its healthcheck (`rs.status()` failing → `rs.initiate()`), and `server` waits for it to be healthy. No manual `rs.initiate()` in Docker.
+- **`server` and `client` run `read_only` with `cap_drop: ALL`, as user `node`.** Anything that writes needs a mount: `/tmp` (tmpfs), the server's `/app/logs` (the `serverlogs` volume) and the client's `/app/.next/cache` (tmpfs owned by uid 1000). A new feature that writes to disk fails with `EROFS` until it gets one. `compose.dev.yaml` turns `read_only` off, because `compose watch` copies files into the container.
+- **`NODE_ENV=development` in compose** overrides the image's `production`, so the env schema's production-only rules (32-character secrets, OIDC key pair, SMTP, `CLIENT_URL` / `OIDC_ISSUER`) are not enforced. The compose stack is not a deployment.
+- **Secrets are a compose secret, not env.** `server/.env.docker` (JWT secrets, `USERNAME_EMAIL` / `PASSWORD_EMAIL`; gitignored and dockerignored) is mounted at `/run/secrets/server_env`, and `server/docker-entrypoint.sh` (the image's `ENTRYPOINT`, in the `build` stage too) exports its lines into the process it then `exec`s. So nothing shows in `docker inspect`, `docker compose config` or `docker exec … printenv` — but **`docker exec` skips the entrypoint**: a one-off command started that way has no secrets and fails env validation. Run one-off commands with `docker compose run --rm server …`, which goes through it. Never move a secret back into `environment:` / `env_file:`. Anyone who can `docker exec` can still `cat` the secret file, as they could read it on the host. `.gitattributes` keeps `*.sh` LF, because `core.autocrlf` would check the script out with CRLF and break `sh`.
+- **CI** (`ci.yml`, on every PR and every push to `main`) runs in stages chained by `needs` — job ids `<stage>-<target>`, display names `<stage>: <target>`. **0 `changes: detect`** (`dorny/paths-filter`) flags which packages changed; **1 `verify: server | client | automation-test`** runs only for a flagged package — server: lint, type-check, format, Jest; client: lint, `tsc --noEmit`, format (it has no unit tests); automation-test: typecheck, format, `test:unit`, `coverage:check` (no ESLint there, and the e2e/API suite is not in CI). **2 `build: <app>`** builds the image, fails on any **CRITICAL** vulnerability that has a fix (Trivy, `--ignore-unfixed`) and pushes **only on push to `main`**, as `ghcr.io/<owner>/<repo>-<app>` tagged `latest` (always the newest `main`) plus a fixed CalVer tag `YYYY.MM.DD-<sha7>` (UTC build date, e.g. `2026.12.21-f9b6924`) — roll back by running an older CalVer tag. Every image carries OCI labels (`source`, `revision` = full SHA, `version`, `created`, `title`), and `concurrency` queues runs on `main` so an older run cannot finish last and overwrite `latest`; a PR builds only the changed apps, a push to `main` always builds both, so every SHA has a full image pair. Editing `.github/workflows/**` flags everything, and so does `automation-test`'s own flag for `server/src/database/seeders/data/**`, which its config reads. A skipped verify job does not block `build` (its `if` uses `always()` and rejects only `failure` / `cancelled`) — keep that when adding a stage, or one skipped job silently skips the build. There is no deploy step.
 
 ### Running a single test
 

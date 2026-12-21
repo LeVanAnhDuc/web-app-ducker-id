@@ -106,11 +106,38 @@ These have a user interface but no working backend, or are named in `docs/projec
 | Client    | Next.js 15.5 (App Router) · React 19 · TypeScript 5 · Tailwind CSS v4 · shadcn/ui + Radix · TanStack Query 5 · Zustand 5 · React Hook Form 7 + Zod 4 · next-intl 4 · Axios · Framer Motion |
 | Server    | Node.js · Express 5 · TypeScript 5 · MongoDB with Mongoose 9 · Redis + BullMQ · cockatiel (retry, circuit breaker) · JWT + bcrypt · class-validator + class-transformer · i18next · Nodemailer + React Email · Winston · Swagger UI |
 | Testing   | Jest 30 + ts-jest on the server — **143 suites / 1073 tests, all passing**. Playwright 1.60 in `automation-test/` — **1306 tests** (776 UI E2E + 529 API + seed) proving 992 test cases over 149 requirements, plus 32 unit tests of its own config; last run 2026-10-15, module by module: 0 unexpected failures, 0 open bugs (the 53 it had logged were fixed on 2026-10-15) (needs a running client, server, MongoDB and Redis — see `automation-test/README.md`) |
-| Tooling   | pnpm · ESLint · Prettier · Husky pre-commit running lint-staged in both `client/` and `server/`                 |
+| Tooling   | pnpm · ESLint · Prettier · Husky pre-commit running lint-staged in both `client/` and `server/` · Docker Compose · GitHub Actions (lint, type-check, format and unit tests per changed package → build → Trivy scan → push to ghcr.io) |
 
 ## Running
 
-MongoDB and Redis must be running locally. There is no docker-compose or Makefile in this repo. MongoDB has to run as a replica set, because sign-up, sign-in and category moves use transactions: start `mongod --replSet rs0`, run `rs.initiate()` once in `mongosh`, and keep `?replicaSet=rs0` in `DB_URL`.
+Two ways to run it: the whole stack in Docker, or each piece directly on your machine.
+
+### With Docker
+
+`compose.yaml` starts MongoDB (as replica set `rs0`, initiated by its own healthcheck), Redis, the server and the client, each waiting for the one before it to be healthy.
+
+```bash
+cp server/.env.docker.example server/.env.docker   # then fill in the three JWT secrets and the Gmail SMTP login:
+openssl rand -base64 48                            # one per JWT secret, at least 32 characters
+docker compose up -d --build                       # client on http://localhost:3000, API on http://localhost:5000
+docker compose down                                # data stays in the mongodata / redisdata volumes
+```
+
+For server development, `compose.dev.yaml` layers hot reload on top: it runs the server from the build stage with nodemon and syncs `server/src` into the container on every save. The production image has no `pnpm` or `ts-node`, so seeding and migrations run through this dev setup:
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+docker compose -f compose.yaml -f compose.dev.yaml watch            # keep running while you edit server/src
+docker compose -f compose.yaml -f compose.dev.yaml run --rm server pnpm seed
+```
+
+The stack is for local use only: it runs the server with `NODE_ENV=development` (so the production-only checks below are skipped), binds ports to `127.0.0.1`, and delivers one-time-code emails only when `USERNAME_EMAIL` / `PASSWORD_EMAIL` (a Gmail account and app password) are filled in `server/.env.docker`.
+
+`server/.env.docker` never reaches git or an image. Compose mounts it as a secret and the server's entrypoint loads it into the Node process alone, so the secrets do not show in `docker inspect`, `docker compose config` or `docker exec … printenv`. That is also why seeding uses `run` rather than `exec`: `exec` skips the entrypoint, so the seed script would start without the JWT secrets and stop with a `ConfigError`.
+
+### Directly on your machine
+
+MongoDB and Redis must be running locally. MongoDB has to run as a replica set, because sign-up, sign-in and category moves use transactions: start `mongod --replSet rs0`, run `rs.initiate()` once in `mongosh`, and keep `?replicaSet=rs0` in `DB_URL`.
 
 **1. Hooks (once, at the repo root)**
 
@@ -198,6 +225,9 @@ pnpm test                  # or test:smoke, test:e2e, test:api, test:unit — se
 │   ├── specs/<feature>/        # Per-feature design, plan and security notes
 │   ├── adr/                    # Architecture decision records
 │   └── ui-designs/
+├── .github/workflows/ci.yml    # Changed packages only: verify → build → Trivy → push to ghcr.io as `latest` + CalVer (on main)
 ├── .husky/pre-commit           # Runs lint-staged in client/, server/ and automation-test/
+├── compose.yaml                # Whole stack in Docker: mongo (replica set), redis, server, client
+├── compose.dev.yaml            # Override: server hot reload, used for seeding in Docker
 └── package.json                # Root: husky only
 ```

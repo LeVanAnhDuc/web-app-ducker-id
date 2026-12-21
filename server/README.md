@@ -4,19 +4,19 @@ RESTful API server for **Ducker ID (Identity Management System)** — a central 
 
 ## Tech Stack
 
-| Layer           | Technology                             |
-| --------------- | -------------------------------------- |
-| Runtime         | Node.js + Express                      |
-| Language        | TypeScript                             |
-| Database        | MongoDB (Mongoose 9)                   |
-| Cache / Queue   | Redis (node-redis) + BullMQ            |
-| Authentication  | JWT (access + refresh tokens) + bcrypt |
-| Validation      | class-validator + class-transformer    |
-| Email           | Nodemailer + React Email templates     |
+| Layer           | Technology                                                  |
+| --------------- | ----------------------------------------------------------- |
+| Runtime         | Node.js + Express                                           |
+| Language        | TypeScript                                                  |
+| Database        | MongoDB (Mongoose 9)                                        |
+| Cache / Queue   | Redis (node-redis) + BullMQ                                 |
+| Authentication  | JWT (access + refresh tokens) + bcrypt                      |
+| Validation      | class-validator + class-transformer                         |
+| Email           | Nodemailer + React Email templates                          |
 | Documentation   | Swagger UI (OpenAPI, generated from controller annotations) |
-| Logging         | Winston (daily rotate files)           |
-| Testing         | Jest 30 + ts-jest                      |
-| Package Manager | pnpm                                   |
+| Logging         | Winston (daily rotate files)                                |
+| Testing         | Jest 30 + ts-jest                                           |
+| Package Manager | pnpm                                                        |
 
 ## Prerequisites
 
