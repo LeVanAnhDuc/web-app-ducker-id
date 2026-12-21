@@ -32,6 +32,13 @@ type VerifiableTokenType = Exclude<TokenType, typeof TOKEN_TYPES.ID_TOKEN>;
 
 type TExpiresIn = StringValue | number;
 
+/**
+ * Thuật toán của token ký bằng secret (refresh_token). Ghi rõ ở cả sign lẫn
+ * verify: mặc định của jsonwebtoken nhận mọi HMAC (HS256/384/512) cho một
+ * secret, nên verify chỉ chấp nhận đúng thuật toán mình ký.
+ */
+const SYMMETRIC_ALGORITHM = "HS256";
+
 interface TokenConfig {
   expiresIn: TExpiresIn;
   asymmetric: boolean;
@@ -69,6 +76,7 @@ const signToken = (payload: object, type: TokenType): string => {
 
   if (!config.asymmetric) {
     return jwt.sign(payload, config.secret as Secret, {
+      algorithm: SYMMETRIC_ALGORITHM,
       expiresIn: config.expiresIn
     });
   }
@@ -90,7 +98,9 @@ const verifyToken = <T>(token: string, type: VerifiableTokenType): T => {
     const config = TOKEN_CONFIGS[type];
 
     if (!config.asymmetric) {
-      return jwt.verify(token, config.secret as Secret) as T;
+      return jwt.verify(token, config.secret as Secret, {
+        algorithms: [SYMMETRIC_ALGORITHM]
+      }) as T;
     }
 
     return jwt.verify(token, getVerificationKey(), {

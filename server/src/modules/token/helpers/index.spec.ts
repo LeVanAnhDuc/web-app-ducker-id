@@ -8,12 +8,16 @@ jest.mock("@/constants/env", () => ({
   }
 }));
 
+// libs
+import jwt from "jsonwebtoken";
 // others
 import {
   generateAccessToken,
+  generateRefreshToken,
   signOAuthToken,
   verifyAccessToken,
-  verifyOAuthAccessToken
+  verifyOAuthAccessToken,
+  verifyRefreshToken
 } from "./";
 
 const SUB = "507f1f77bcf86cd799439012";
@@ -77,5 +81,30 @@ describe("access token mustChangePassword claim", () => {
     });
 
     expect(verifyAccessToken(token).mustChangePassword).toBe(true);
+  });
+});
+
+describe("refresh token (symmetric) algorithm", () => {
+  const refreshPayload = { sub: SUB, authId: AUTH_ID, tokenVersion: 0 };
+
+  it("signs with HS256", () => {
+    const token = generateRefreshToken(refreshPayload);
+
+    expect(jwt.decode(token, { complete: true })?.header.alg).toBe("HS256");
+  });
+
+  it("verifies a token it signed", () => {
+    const token = generateRefreshToken(refreshPayload);
+
+    expect(verifyRefreshToken(token)).toMatchObject(refreshPayload);
+  });
+
+  it("rejects a token signed with the same secret but another HMAC algorithm", () => {
+    const forged = jwt.sign(refreshPayload, "test-refresh-secret", {
+      algorithm: "HS512",
+      expiresIn: "1h"
+    });
+
+    expect(() => verifyRefreshToken(forged)).toThrow();
   });
 });
